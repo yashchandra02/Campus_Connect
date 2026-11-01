@@ -3,88 +3,12 @@
    CAMPUSCONNECT — EVENT DETAILS PAGE
 ======================================== */
 
-/* ---------- EVENT DATA ---------- */
-
-const events = [
-    {
-        id: 1,
-        title: "Buildathon 2026",
-        club: "CodeCraft",
-        category: "Workshop",
-        date: "2026-10-24",
-        time: "10:00 AM",
-        location: "Innovation Lab",
-        description:
-            "Team up with fellow students to build creative solutions to real-world problems.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 2,
-        title: "Design Your World",
-        club: "Creative Canvas",
-        category: "Workshop",
-        date: "2026-10-26",
-        time: "2:00 PM",
-        location: "Design Studio",
-        description:
-            "Explore visual storytelling, creative thinking, and the fundamentals of design.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 3,
-        title: "Campus Open Mic",
-        club: "Echo Music Society",
-        category: "Performance",
-        date: "2026-10-28",
-        time: "5:00 PM",
-        location: "Main Auditorium",
-        description:
-            "Enjoy an evening of live music, singing, and performances by fellow students.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 4,
-        title: "Green Campus Drive",
-        club: "Impact Collective",
-        category: "Community",
-        date: "2026-10-30",
-        time: "9:00 AM",
-        location: "College Garden",
-        description:
-            "Join fellow volunteers for a campus clean-up and sustainability initiative.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 5,
-        title: "Coding Night",
-        club: "CodeCraft",
-        category: "Meetup",
-        date: "2026-11-02",
-        time: "4:00 PM",
-        location: "Computer Lab 2",
-        description:
-            "Share ideas, solve coding challenges, and learn from other student developers.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 6,
-        title: "Creative Showcase",
-        club: "Creative Canvas",
-        category: "Exhibition",
-        date: "2026-11-05",
-        time: "12:00 PM",
-        location: "Student Centre",
-        description:
-            "Discover original student artwork, photography, illustrations, and design projects.",
-        image: "images/campus-hero.jpg"
-    }
-];
-
+const API_BASE_URL = "http://localhost:5000/api";
 
 /* ---------- HELPER FUNCTIONS ---------- */
 
 function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
@@ -92,7 +16,6 @@ function escapeHTML(value) {
         "'": "&#39;"
     })[character]);
 }
-
 
 function formatEventDate(dateString) {
     const date = new Date(dateString + "T12:00:00");
@@ -105,10 +28,32 @@ function formatEventDate(dateString) {
     });
 }
 
+/* ---------- FETCH DATA FROM BACKEND ---------- */
+
+async function fetchEventData(eventId) {
+    const [eventResponse, clubsResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/events/${eventId}`),
+        fetch(`${API_BASE_URL}/clubs`)
+    ]);
+
+    if (!eventResponse.ok) {
+        if (eventResponse.status === 404) return null;
+        throw new Error("Could not load event details.");
+    }
+
+    if (!clubsResponse.ok) {
+        throw new Error("Could not load club information.");
+    }
+
+    const selectedEvent = await eventResponse.json();
+    const clubs = await clubsResponse.json();
+
+    return { selectedEvent, clubs };
+}
 
 /* ---------- RENDER EVENT DETAILS ---------- */
 
-function renderEventDetailsPage() {
+async function renderEventDetailsPage() {
     const container = document.getElementById("event-details");
 
     if (!container) return;
@@ -116,107 +61,254 @@ function renderEventDetailsPage() {
     const params = new URLSearchParams(window.location.search);
     const eventId = Number(params.get("id"));
 
-    const selectedEvent = events.find(
-        event => event.id === eventId
-    );
-
-    if (!selectedEvent) {
-        container.innerHTML = `
-            <div class="event-details-message">
-                <h1>Event not found</h1>
-                <p>
-                    We couldn't find that event.
-                    Please return to the events section and try again.
-                </p>
-                <a href="index.html#events">Browse all events</a>
-            </div>
-        `;
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+        showEventNotFound(container);
         return;
     }
 
+    try {
+        const data = await fetchEventData(eventId);
+
+        if (!data) {
+            showEventNotFound(container);
+            return;
+        }
+
+        const { selectedEvent, clubs } = data;
+
+        const organisingClub = clubs.find(
+            club => club.name === selectedEvent.club
+        );
+
+        const clubId = organisingClub ? organisingClub.id : "";
+
+        container.innerHTML = `
+            <article class="event-details-card">
+                <div class="event-details-banner">
+                    <img
+                        src="${escapeHTML(selectedEvent.image || "images/campus-hero.jpg")}"
+                        alt="${escapeHTML(selectedEvent.title)}"
+                    >
+                </div>
+
+                <div class="event-details-content">
+                    <span class="event-details-category">
+                        ${escapeHTML(selectedEvent.category)}
+                    </span>
+
+                    <h1>${escapeHTML(selectedEvent.title)}</h1>
+
+                    <p class="event-details-description">
+                        ${escapeHTML(selectedEvent.description)}
+                    </p>
+
+                    <div class="event-details-meta">
+                        <div class="event-meta-item">
+                            <strong>Date</strong>
+                            <span>
+                                ${escapeHTML(formatEventDate(selectedEvent.date))}
+                            </span>
+                        </div>
+
+                        <div class="event-meta-item">
+                            <strong>Time</strong>
+                            <span>${escapeHTML(selectedEvent.time)}</span>
+                        </div>
+
+                        <div class="event-meta-item">
+                            <strong>Location</strong>
+                            <span>${escapeHTML(selectedEvent.location)}</span>
+                        </div>
+
+                        <div class="event-meta-item">
+                            <strong>Organised by</strong>
+                            <span>${escapeHTML(selectedEvent.club)}</span>
+                        </div>
+                    </div>
+
+                    <div class="event-details-actions">
+                        ${
+                            clubId
+                                ? `
+                                    <a
+                                        class="event-details-button"
+                                        href="club-details.html?id=${encodeURIComponent(clubId)}"
+                                    >
+                                        View Organising Club
+                                    </a>
+                                `
+                                : ""
+                        }
+
+                        <a
+                            class="event-details-button secondary"
+                            href="index.html#events"
+                        >
+                            Back to All Events
+                        </a>
+                    </div>
+
+                    <!-- REGISTRATION FORM -->
+
+                    <div class="event-registration-section">
+                        <h2>Register for this Event</h2>
+
+                        <p>
+                            Enter your details below to reserve your place.
+                        </p>
+
+                        <form id="event-registration-form">
+                            <div class="registration-field">
+                                <label for="student-name">Full Name</label>
+                                <input
+                                    type="text"
+                                    id="student-name"
+                                    name="student_name"
+                                    placeholder="Enter your full name"
+                                    maxlength="100"
+                                    required
+                                >
+                            </div>
+
+                            <div class="registration-field">
+                                <label for="student-email">Email Address</label>
+                                <input
+                                    type="email"
+                                    id="student-email"
+                                    name="email"
+                                    placeholder="Enter your email address"
+                                    maxlength="254"
+                                    required
+                                >
+                            </div>
+
+                            <button
+                                type="submit"
+                                class="event-details-button"
+                                id="registration-submit"
+                            >
+                                Register for Event
+                            </button>
+
+                            <p
+                                id="registration-message"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        `;
+
+        // Activate the registration form.
+        setupRegistrationForm(eventId);
+
+        console.log("Event details loaded from backend:", selectedEvent);
+
+    } catch (error) {
+        console.error("Error loading event details:", error);
+
+        container.innerHTML = `
+            <div class="event-details-message">
+                <h1>Unable to load event details</h1>
+                <p>
+                    Please make sure the backend server is running
+                    and try refreshing the page.
+                </p>
+                <a href="index.html#events">Back to All Events</a>
+            </div>
+        `;
+    }
+}
+
+/* ---------- EVENT REGISTRATION ---------- */
+
+function setupRegistrationForm(eventId) {
+    const form = document.getElementById("event-registration-form");
+    const message = document.getElementById("registration-message");
+    const submitButton = document.getElementById("registration-submit");
+
+    if (!form) return;
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        const studentName = document
+            .getElementById("student-name")
+            .value.trim();
+
+        const email = document
+            .getElementById("student-email")
+            .value.trim();
+
+        if (!studentName || !email) {
+            message.textContent = "Please fill in all fields.";
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Registering...";
+        message.textContent = "Submitting your registration...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/registrations`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        event_id: eventId,
+                        student_name: studentName,
+                        email: email
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.error || "Registration failed. Please try again."
+                );
+            }
+
+            message.textContent =
+                result.message || "Registration successful!";
+
+            message.style.color = "#70d69b";
+
+            form.reset();
+
+        } catch (error) {
+            console.error("Registration error:", error);
+
+            message.textContent = error.message;
+            message.style.color = "#ff8585";
+
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Register for Event";
+        }
+    });
+}
+
+/* ---------- HANDLE INVALID EVENT ---------- */
+
+function showEventNotFound(container) {
     container.innerHTML = `
-        <article class="event-details-card">
-            <div class="event-details-banner">
-                <img
-                    src="${escapeHTML(selectedEvent.image)}"
-                    alt="${escapeHTML(selectedEvent.title)}"
-                >
-            </div>
-
-            <div class="event-details-content">
-                <span class="event-details-category">
-                    ${escapeHTML(selectedEvent.category)}
-                </span>
-
-                <h1>${escapeHTML(selectedEvent.title)}</h1>
-
-                <p class="event-details-description">
-                    ${escapeHTML(selectedEvent.description)}
-                </p>
-
-                <div class="event-details-meta">
-                    <div class="event-meta-item">
-                        <strong>Date</strong>
-                        <span>
-                            ${escapeHTML(formatEventDate(selectedEvent.date))}
-                        </span>
-                    </div>
-
-                    <div class="event-meta-item">
-                        <strong>Time</strong>
-                        <span>${escapeHTML(selectedEvent.time)}</span>
-                    </div>
-
-                    <div class="event-meta-item">
-                        <strong>Location</strong>
-                        <span>${escapeHTML(selectedEvent.location)}</span>
-                    </div>
-
-                    <div class="event-meta-item">
-                        <strong>Organised by</strong>
-                        <span>${escapeHTML(selectedEvent.club)}</span>
-                    </div>
-                </div>
-
-                <div class="event-details-actions">
-                    <a
-                        class="event-details-button"
-                        href="club-details.html?id=${getClubId(selectedEvent.club)}"
-                    >
-                        View Organising Club
-                    </a>
-
-                    <a
-                        class="event-details-button secondary"
-                        href="index.html#events"
-                    >
-                        Back to All Events
-                    </a>
-                </div>
-
-                <p class="event-registration-note">
-                    Event registration will be available when the
-                    registration feature is connected.
-                </p>
-            </div>
-        </article>
+        <div class="event-details-message">
+            <h1>Event not found</h1>
+            <p>
+                We couldn't find that event.
+                Please return to the events section and try again.
+            </p>
+            <a href="index.html#events">Browse all events</a>
+        </div>
     `;
 }
-
-
-/* ---------- FIND ORGANISING CLUB ---------- */
-
-function getClubId(clubName) {
-    const clubIds = {
-        "CodeCraft": 1,
-        "Creative Canvas": 2,
-        "Echo Music Society": 3,
-        "Impact Collective": 4
-    };
-
-    return clubIds[clubName] || "";
-}
-
 
 /* ---------- INITIALISE PAGE ---------- */
 

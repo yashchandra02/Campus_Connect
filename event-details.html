@@ -175,6 +175,77 @@
             color: #e5c982;
         }
 
+        /* ---------- EVENT REGISTRATION FORM ---------- */
+
+        .event-registration-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 1px solid #45433e;
+        }
+
+        .event-registration-section h2 {
+            margin: 0 0 10px;
+            color: #f7f3eb;
+            font-size: 1.8rem;
+        }
+
+        .event-registration-section > p {
+            margin: 0 0 24px;
+            color: #d3d0c9;
+            line-height: 1.7;
+        }
+
+        #event-registration-form {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .registration-field {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            margin-bottom: 20px;
+        }
+
+        .registration-field label {
+            color: #d6b56d;
+            font-weight: 700;
+        }
+
+        .registration-field input {
+            display: block;
+            width: 100%;
+            min-height: 48px;
+            box-sizing: border-box;
+            padding: 13px 15px;
+            border: 1px solid #555149;
+            border-radius: 8px;
+            background: #292929;
+            color: #f7f3eb;
+            font-family: inherit;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .registration-field input:focus {
+            border-color: #d6b56d;
+            box-shadow: 0 0 0 3px rgba(214, 181, 109, 0.15);
+        }
+
+        .registration-field input::placeholder {
+            color: #aaa49a;
+        }
+
+        #registration-submit:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        #registration-message {
+            margin-top: 16px;
+            line-height: 1.6;
+        }
+
         .event-registration-note {
             margin: 20px 0 0;
             color: #bdb8ae;
@@ -200,6 +271,8 @@
             font-weight: 700;
             text-underline-offset: 4px;
         }
+
+        /* ---------- RESPONSIVE DESIGN ---------- */
 
         @media (max-width: 700px) {
             .event-details-page {

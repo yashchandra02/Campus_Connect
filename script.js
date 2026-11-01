@@ -3,109 +3,66 @@
    CAMPUSCONNECT — MAIN JAVASCRIPT
 ======================================== */
 
+/* ---------- BACKEND API ---------- */
+
+const API_BASE_URL = "http://localhost:5000/api";
+
 /* ---------- CLUB DATA ---------- */
 
-const clubs = [
-    {
-        id: 1,
-        name: "CodeCraft",
-        category: "TECHNOLOGY",
-        description: "Build projects, explore new technologies, and grow your coding skills together.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 2,
-        name: "Creative Canvas",
-        category: "ART & DESIGN",
-        description: "Explore your creativity through design, illustration, photography, and art.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 3,
-        name: "Echo Music Society",
-        category: "MUSIC",
-        description: "Connect with fellow music lovers, jam together, and perform on campus.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 4,
-        name: "Impact Collective",
-        category: "SOCIAL IMPACT",
-        description: "Make a difference through volunteering, community projects, and campus initiatives.",
-        image: "images/campus-hero.jpg"
-    }
-];
+let clubs = [];
 
 /* ---------- EVENT DATA ---------- */
 
-const events = [
-    {
-        id: 1,
-        title: "Buildathon 2026",
-        club: "CodeCraft",
-        category: "Workshop",
-        date: "2026-10-24",
-        time: "10:00 AM",
-        location: "Innovation Lab",
-        description: "Team up with fellow students to build creative solutions to real-world problems.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 2,
-        title: "Design Your World",
-        club: "Creative Canvas",
-        category: "Workshop",
-        date: "2026-10-26",
-        time: "2:00 PM",
-        location: "Design Studio",
-        description: "Explore visual storytelling, creative thinking, and the fundamentals of design.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 3,
-        title: "Campus Open Mic",
-        club: "Echo Music Society",
-        category: "Performance",
-        date: "2026-10-28",
-        time: "5:00 PM",
-        location: "Main Auditorium",
-        description: "Enjoy an evening of live music, singing, and performances by fellow students.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 4,
-        title: "Green Campus Drive",
-        club: "Impact Collective",
-        category: "Community",
-        date: "2026-10-30",
-        time: "9:00 AM",
-        location: "College Garden",
-        description: "Join fellow volunteers for a campus clean-up and sustainability initiative.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 5,
-        title: "Coding Night",
-        club: "CodeCraft",
-        category: "Meetup",
-        date: "2026-11-02",
-        time: "4:00 PM",
-        location: "Computer Lab 2",
-        description: "Share ideas, solve coding challenges, and learn from other student developers.",
-        image: "images/campus-hero.jpg"
-    },
-    {
-        id: 6,
-        title: "Creative Showcase",
-        club: "Creative Canvas",
-        category: "Exhibition",
-        date: "2026-11-05",
-        time: "12:00 PM",
-        location: "Student Centre",
-        description: "Discover original student artwork, photography, illustrations, and design projects.",
-        image: "images/campus-hero.jpg"
+let events = [];
+
+/* ---------- FETCH DATA FROM BACKEND ---------- */
+
+async function fetchCampusData() {
+    try {
+        const [clubsResponse, eventsResponse] = await Promise.all([
+            fetch(`${API_BASE_URL}/clubs`),
+            fetch(`${API_BASE_URL}/events`)
+        ]);
+
+        if (!clubsResponse.ok || !eventsResponse.ok) {
+            throw new Error("Unable to fetch clubs or events.");
+        }
+
+        clubs = await clubsResponse.json();
+        events = await eventsResponse.json();
+
+        console.log("Clubs loaded from backend:", clubs);
+        console.log("Events loaded from backend:", events);
+
+    } catch (error) {
+        console.error("Backend connection error:", error);
+
+        const clubGrid = document.getElementById("club-grid");
+        const eventGrid = document.getElementById("event-grid");
+
+        if (clubGrid) {
+            clubGrid.innerHTML = `
+                <div class="event-empty">
+                    <h3>Unable to load clubs</h3>
+                    <p>Please make sure the backend server is running.</p>
+                </div>
+            `;
+        }
+
+        if (eventGrid) {
+            eventGrid.innerHTML = `
+                <div class="event-empty">
+                    <h3>Unable to load events</h3>
+                    <p>Please make sure the backend server is running.</p>
+                </div>
+            `;
+        }
+
+        return false;
     }
-];
+
+    return true;
+}
 
 /* ---------- HELPER FUNCTIONS ---------- */
 
@@ -151,10 +108,11 @@ function renderClubs() {
             <div class="club-image-wrap">
                 <img
                     class="club-image"
-                    src="${escapeHTML(club.image)}"
+                    src="${escapeHTML(club.image || "images/campus-hero.jpg")}"
                     alt="${escapeHTML(club.name)}"
                     loading="lazy"
                 >
+
                 <span class="club-number">
                     ${String(index + 1).padStart(2, "0")}
                 </span>
@@ -266,6 +224,7 @@ function renderEvents(eventList) {
     eventGrid.innerHTML = eventList.map(event => {
         const date = formatEventDate(event.date);
         const organiserClub = getClubByName(event.club);
+
         const clubLink = organiserClub
             ? `club-details.html?id=${organiserClub.id}`
             : "index.html#clubs";
@@ -274,7 +233,7 @@ function renderEvents(eventList) {
             <article class="event-card">
                 <div class="event-banner">
                     <img
-                        src="${escapeHTML(event.image)}"
+                        src="${escapeHTML(event.image || "images/campus-hero.jpg")}"
                         alt="${escapeHTML(event.title)}"
                         loading="lazy"
                     >
@@ -467,13 +426,23 @@ function setupActiveNavigation() {
 
 /* ---------- INITIALISE CAMPUSCONNECT ---------- */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+
+    // Fetch clubs and events from the backend first.
+    const dataLoaded = await fetchCampusData();
+
+    if (!dataLoaded) return;
+
+    // Render data received from the database.
     renderClubs();
     renderEvents(events);
+
+    // Set up existing frontend functionality.
     setupEventFilters();
     setupMobileNavigation();
     setupActiveNavigation();
 
+    // Update event count.
     const eventStat = document.getElementById("event-stat");
 
     if (eventStat) {
