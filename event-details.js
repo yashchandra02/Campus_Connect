@@ -18,7 +18,13 @@ function escapeHTML(value) {
 }
 
 function formatEventDate(dateString) {
+    if (!dateString) return "Date to be announced";
+
     const date = new Date(dateString + "T12:00:00");
+
+    if (Number.isNaN(date.getTime())) {
+        return escapeHTML(dateString);
+    }
 
     return date.toLocaleDateString("en-US", {
         weekday: "long",
@@ -87,42 +93,48 @@ async function renderEventDetailsPage() {
                 <div class="event-details-banner">
                     <img
                         src="${escapeHTML(selectedEvent.image || "images/campus-hero.jpg")}"
-                        alt="${escapeHTML(selectedEvent.title)}"
+                        alt="${escapeHTML(selectedEvent.title || "Campus event")}"
                     >
                 </div>
 
                 <div class="event-details-content">
                     <span class="event-details-category">
-                        ${escapeHTML(selectedEvent.category)}
+                        ${escapeHTML(selectedEvent.category || "EVENT")}
                     </span>
 
-                    <h1>${escapeHTML(selectedEvent.title)}</h1>
+                    <h1>${escapeHTML(selectedEvent.title || "Untitled Event")}</h1>
 
                     <p class="event-details-description">
-                        ${escapeHTML(selectedEvent.description)}
+                        ${escapeHTML(selectedEvent.description || "No description available.")}
                     </p>
 
                     <div class="event-details-meta">
                         <div class="event-meta-item">
                             <strong>Date</strong>
                             <span>
-                                ${escapeHTML(formatEventDate(selectedEvent.date))}
+                                ${formatEventDate(selectedEvent.date)}
                             </span>
                         </div>
 
                         <div class="event-meta-item">
                             <strong>Time</strong>
-                            <span>${escapeHTML(selectedEvent.time)}</span>
+                            <span>
+                                ${escapeHTML(selectedEvent.time || "To be announced")}
+                            </span>
                         </div>
 
                         <div class="event-meta-item">
                             <strong>Location</strong>
-                            <span>${escapeHTML(selectedEvent.location)}</span>
+                            <span>
+                                ${escapeHTML(selectedEvent.location || "To be announced")}
+                            </span>
                         </div>
 
                         <div class="event-meta-item">
                             <strong>Organised by</strong>
-                            <span>${escapeHTML(selectedEvent.club)}</span>
+                            <span>
+                                ${escapeHTML(selectedEvent.club || "Not specified")}
+                            </span>
                         </div>
                     </div>
 
@@ -142,7 +154,7 @@ async function renderEventDetailsPage() {
 
                         <a
                             class="event-details-button secondary"
-                            href="index.html#events"
+                            href="FEindex.html#events"
                         >
                             Back to All Events
                         </a>
@@ -196,12 +208,15 @@ async function renderEventDetailsPage() {
                                 aria-live="polite"
                             ></p>
                         </form>
+
+                        <p class="event-registration-note">
+                            Your registration details will be stored for this event.
+                        </p>
                     </div>
                 </div>
             </article>
         `;
 
-        // Activate the registration form.
         setupRegistrationForm(eventId);
 
         console.log("Event details loaded from backend:", selectedEvent);
@@ -216,7 +231,7 @@ async function renderEventDetailsPage() {
                     Please make sure the backend server is running
                     and try refreshing the page.
                 </p>
-                <a href="index.html#events">Back to All Events</a>
+                <a href="FEindex.html#events">Back to All Events</a>
             </div>
         `;
     }
@@ -229,7 +244,7 @@ function setupRegistrationForm(eventId) {
     const message = document.getElementById("registration-message");
     const submitButton = document.getElementById("registration-submit");
 
-    if (!form) return;
+    if (!form || !message || !submitButton) return;
 
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
@@ -244,12 +259,14 @@ function setupRegistrationForm(eventId) {
 
         if (!studentName || !email) {
             message.textContent = "Please fill in all fields.";
+            message.style.color = "#ff8585";
             return;
         }
 
         submitButton.disabled = true;
         submitButton.textContent = "Registering...";
         message.textContent = "Submitting your registration...";
+        message.style.color = "#d6b56d";
 
         try {
             const response = await fetch(
@@ -305,7 +322,7 @@ function showEventNotFound(container) {
                 We couldn't find that event.
                 Please return to the events section and try again.
             </p>
-            <a href="index.html#events">Browse all events</a>
+            <a href="FEindex.html#events">Browse all events</a>
         </div>
     `;
 }
