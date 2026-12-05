@@ -34,30 +34,42 @@ function formatEventDate(dateString) {
     });
 }
 
-function isPastEvent(dateString) {
-    if (!dateString) return false;
+/* Check whether an event date is valid, past, or upcoming */
+
+function getEventDateStatus(dateString) {
+    if (!dateString) return "invalid";
 
     const eventDate = new Date(dateString + "T00:00:00");
+
+    if (Number.isNaN(eventDate.getTime())) {
+        return "invalid";
+    }
+
     const today = new Date();
-
-    if (Number.isNaN(eventDate.getTime())) return false;
-
     today.setHours(0, 0, 0, 0);
 
-    return eventDate < today;
+    return eventDate < today ? "past" : "upcoming";
 }
 
+/* Check whether an event has been cancelled */
+
 function isCancelledEvent(eventData) {
-    const status = String(eventData.status || "").toLowerCase();
+    const status = String(eventData.status || "")
+        .trim()
+        .toLowerCase();
 
     return status === "cancelled" || status === "canceled";
 }
 
+/* Validate external event links */
+
 function getSafeEventLink(link) {
-    if (!link) return "";
+    if (typeof link !== "string" || !link.trim()) {
+        return "";
+    }
 
     try {
-        const url = new URL(link, window.location.href);
+        const url = new URL(link.trim(), window.location.href);
 
         if (url.protocol !== "http:" && url.protocol !== "https:") {
             return "";
@@ -79,6 +91,7 @@ async function fetchEventData(eventId) {
 
     if (!eventResponse.ok) {
         if (eventResponse.status === 404) return null;
+
         throw new Error("Could not load event details.");
     }
 
@@ -123,22 +136,30 @@ async function renderEventDetailsPage() {
 
         const clubId = organisingClub ? organisingClub.id : "";
 
-        const pastEvent = isPastEvent(selectedEvent.date);
+        const eventDateStatus = getEventDateStatus(selectedEvent.date);
         const cancelledEvent = isCancelledEvent(selectedEvent);
-        const registrationClosed = pastEvent || cancelledEvent;
+
+        const registrationClosed =
+            eventDateStatus !== "upcoming" || cancelledEvent;
 
         const eventLink = getSafeEventLink(selectedEvent.link);
 
         let registrationStatus = "";
 
         if (cancelledEvent) {
-            registrationStatus = "This event has been cancelled. Registration is unavailable.";
-        } else if (pastEvent) {
-            registrationStatus = "This event has already taken place. Registration is closed.";
+            registrationStatus =
+                "This event has been cancelled. Registration is unavailable.";
+        } else if (eventDateStatus === "past") {
+            registrationStatus =
+                "This event has already taken place. Registration is closed.";
+        } else if (eventDateStatus === "invalid") {
+            registrationStatus =
+                "Registration is unavailable because the event date is missing or invalid.";
         }
 
         container.innerHTML = `
             <article class="event-details-card">
+
                 <div class="event-details-banner">
                     <img
                         src="${escapeHTML(selectedEvent.image || "images/campus-hero.jpg")}"
@@ -147,17 +168,21 @@ async function renderEventDetailsPage() {
                 </div>
 
                 <div class="event-details-content">
+
                     <span class="event-details-category">
                         ${escapeHTML(selectedEvent.category || "EVENT")}
                     </span>
 
-                    <h1>${escapeHTML(selectedEvent.title || "Untitled Event")}</h1>
+                    <h1>
+                        ${escapeHTML(selectedEvent.title || "Untitled Event")}
+                    </h1>
 
                     <p class="event-details-description">
                         ${escapeHTML(selectedEvent.description || "No description available.")}
                     </p>
 
                     <div class="event-details-meta">
+
                         <div class="event-meta-item">
                             <strong>Date</strong>
                             <span>
@@ -185,6 +210,7 @@ async function renderEventDetailsPage() {
                                 ${escapeHTML(selectedEvent.club || "Not specified")}
                             </span>
                         </div>
+
                     </div>
 
                     ${
@@ -216,6 +242,7 @@ async function renderEventDetailsPage() {
                     }
 
                     <div class="event-details-actions">
+
                         ${
                             clubId
                                 ? `
@@ -235,11 +262,13 @@ async function renderEventDetailsPage() {
                         >
                             Back to All Events
                         </a>
+
                     </div>
 
                     <!-- REGISTRATION FORM -->
 
                     <div class="event-registration-section">
+
                         <h2>Register for this Event</h2>
 
                         ${
@@ -255,8 +284,12 @@ async function renderEventDetailsPage() {
                                     </p>
 
                                     <form id="event-registration-form">
+
                                         <div class="registration-field">
-                                            <label for="student-name">Full Name</label>
+                                            <label for="student-name">
+                                                Full Name
+                                            </label>
+
                                             <input
                                                 type="text"
                                                 id="student-name"
@@ -268,7 +301,10 @@ async function renderEventDetailsPage() {
                                         </div>
 
                                         <div class="registration-field">
-                                            <label for="student-email">Email Address</label>
+                                            <label for="student-email">
+                                                Email Address
+                                            </label>
+
                                             <input
                                                 type="email"
                                                 id="student-email"
@@ -292,6 +328,7 @@ async function renderEventDetailsPage() {
                                             role="status"
                                             aria-live="polite"
                                         ></p>
+
                                     </form>
 
                                     <p class="event-registration-note">
@@ -299,7 +336,9 @@ async function renderEventDetailsPage() {
                                     </p>
                                 `
                         }
+
                     </div>
+
                 </div>
             </article>
         `;
@@ -308,19 +347,28 @@ async function renderEventDetailsPage() {
             setupRegistrationForm(eventId);
         }
 
-        console.log("Event details loaded from backend:", selectedEvent);
+        console.log(
+            "Event details loaded from backend:",
+            selectedEvent
+        );
 
     } catch (error) {
         console.error("Error loading event details:", error);
 
         container.innerHTML = `
             <div class="event-details-message">
+
                 <h1>Unable to load event details</h1>
+
                 <p>
                     Please make sure the backend server is running
                     and try refreshing the page.
                 </p>
-                <a href="FEindex.html#events">Back to All Events</a>
+
+                <a href="FEindex.html#events">
+                    Back to All Events
+                </a>
+
             </div>
         `;
     }
@@ -354,6 +402,7 @@ function setupRegistrationForm(eventId) {
 
         submitButton.disabled = true;
         submitButton.textContent = "Registering...";
+
         message.textContent = "Submitting your registration...";
         message.style.color = "#d6b56d";
 
@@ -406,12 +455,18 @@ function setupRegistrationForm(eventId) {
 function showEventNotFound(container) {
     container.innerHTML = `
         <div class="event-details-message">
+
             <h1>Event not found</h1>
+
             <p>
                 We couldn't find that event.
                 Please return to the events section and try again.
             </p>
-            <a href="FEindex.html#events">Browse all events</a>
+
+            <a href="FEindex.html#events">
+                Browse all events
+            </a>
+
         </div>
     `;
 }

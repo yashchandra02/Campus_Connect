@@ -129,8 +129,12 @@ function renderClubEvents(events, club) {
             const dateA = new Date(a.date + "T00:00:00");
             const dateB = new Date(b.date + "T00:00:00");
 
-            if (Number.isNaN(dateA.getTime())) return 1;
-            if (Number.isNaN(dateB.getTime())) return -1;
+            const invalidA = Number.isNaN(dateA.getTime());
+            const invalidB = Number.isNaN(dateB.getTime());
+
+            if (invalidA && invalidB) return 0;
+            if (invalidA) return 1;
+            if (invalidB) return -1;
 
             return dateA - dateB;
         });
