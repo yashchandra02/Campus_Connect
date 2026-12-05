@@ -1,4 +1,3 @@
-
 * {
     box-sizing: border-box;
 }
@@ -42,6 +41,23 @@ body {
     margin-bottom: 25px;
 }
 
+.login-portal-link {
+    margin-top: 18px;
+    margin-bottom: 0;
+    text-align: center;
+    font-size: 14px;
+}
+
+.login-portal-link a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.login-portal-link a:hover {
+    text-decoration: underline;
+}
+
 label {
     display: block;
     margin: 14px 0 6px;
@@ -73,8 +89,13 @@ button {
     cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
     background: #1d4ed8;
+}
+
+button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
 .login-card button {
@@ -85,6 +106,7 @@ button:hover {
 .message {
     color: #dc2626;
     font-size: 14px;
+    min-height: 20px;
 }
 
 .topbar {
@@ -107,13 +129,71 @@ button:hover {
     color: #cbd5e1;
 }
 
+.admin-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #2563eb;
+    color: white;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.topbar-link {
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 8px 12px;
+    border: 1px solid #334155;
+    border-radius: 7px;
+}
+
+.topbar-link:hover {
+    background: #1e3a8a;
+    color: white;
+}
+
 .logout-btn {
     background: #dc2626;
 }
 
+.logout-btn:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.admin-tabs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+    margin-bottom: 0;
+}
+
+.tab-btn {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.tab-btn:hover:not(:disabled) {
+    background: #cbd5e1;
+}
+
+.tab-btn.active {
+    background: #2563eb;
+    color: white;
+}
+
 .container {
     max-width: 1100px;
-    margin: 30px auto;
+    margin: 24px auto 40px;
     padding: 0 20px;
 }
 
@@ -146,6 +226,12 @@ button:hover {
     margin-top: 0;
 }
 
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
 .form-actions {
     display: flex;
     gap: 10px;
@@ -156,6 +242,10 @@ button:hover {
     background: #64748b;
 }
 
+.secondary-btn:hover:not(:disabled) {
+    background: #475569;
+}
+
 .events-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -164,7 +254,7 @@ button:hover {
 
 .event-card h4 {
     font-size: 19px;
-    margin: 0 0 12px;
+    margin: 0 0 10px;
 }
 
 .event-card p {
@@ -178,8 +268,40 @@ button:hover {
     font-weight: bold;
 }
 
+.card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.status-pill {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.status-pill.upcoming {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-pill.cancelled {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status-pill.category {
+    background: #e0e7ff;
+    color: #1e40af;
+}
+
 .event-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 18px;
 }
@@ -188,19 +310,99 @@ button:hover {
     background: #0f766e;
 }
 
+.edit-btn:hover:not(:disabled) {
+    background: #115e59;
+}
+
 .delete-btn {
     background: #dc2626;
+}
+
+.delete-btn:hover:not(:disabled) {
+    background: #b91c1c;
 }
 
 .status-message {
     color: #047857;
     font-weight: bold;
+    min-height: 22px;
+}
+
+.status-message.is-error {
+    color: #dc2626;
+}
+
+.filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.filter-bar-inner {
+    flex: 1;
+    min-width: 220px;
+}
+
+.filter-bar-inner label {
+    margin-top: 0;
+}
+
+.registration-count {
+    margin: 0;
+    color: #475569;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.registrations-wrap {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px #0000000a;
+    overflow-x: auto;
+}
+
+.registrations-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.registrations-table th,
+.registrations-table td {
+    padding: 13px 16px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.registrations-table th {
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.registrations-table tr:last-child td {
+    border-bottom: none;
+}
+
+.empty-state {
+    padding: 24px;
+    margin: 0;
+    color: #64748b;
 }
 
 @media (max-width: 600px) {
-    .page-heading {
+    .page-heading,
+    .topbar {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
     }
 
     .topbar h1 {

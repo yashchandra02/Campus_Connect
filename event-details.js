@@ -3,7 +3,9 @@
    CAMPUSCONNECT — EVENT DETAILS PAGE
 ======================================== */
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL =
+    (window.CAMPUSCONNECT_CONFIG && window.CAMPUSCONNECT_CONFIG.API_BASE_URL) ||
+    "http://localhost:5000/api";
 
 /* ---------- HELPER FUNCTIONS ---------- */
 
@@ -17,16 +19,36 @@ function escapeHTML(value) {
     })[character]);
 }
 
+function parseStrictCalendarDate(dateString) {
+    if (typeof dateString !== "string") return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString.trim());
+    if (!match) return null;
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(year, month - 1, day);
+
+    if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+    ) {
+        return null;
+    }
+
+    return date;
+}
+
 function formatEventDate(dateString) {
     if (!dateString) return "Date to be announced";
 
-    const date = new Date(dateString + "T12:00:00");
-
-    if (Number.isNaN(date.getTime())) {
+    const parsed = parseStrictCalendarDate(dateString);
+    if (!parsed) {
         return escapeHTML(dateString);
     }
 
-    return date.toLocaleDateString("en-US", {
+    return parsed.toLocaleDateString("en-US", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -37,13 +59,8 @@ function formatEventDate(dateString) {
 /* Check whether an event date is valid, past, or upcoming */
 
 function getEventDateStatus(dateString) {
-    if (!dateString) return "invalid";
-
-    const eventDate = new Date(dateString + "T00:00:00");
-
-    if (Number.isNaN(eventDate.getTime())) {
-        return "invalid";
-    }
+    const eventDate = parseStrictCalendarDate(dateString);
+    if (!eventDate) return "invalid";
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -131,7 +148,7 @@ async function renderEventDetailsPage() {
         const { selectedEvent, clubs } = data;
 
         const organisingClub = clubs.find(
-            club => club.name === selectedEvent.club
+            club => String(club.name || "").toLowerCase() === String(selectedEvent.club || "").toLowerCase()
         );
 
         const clubId = organisingClub ? organisingClub.id : "";
@@ -315,6 +332,20 @@ async function renderEventDetailsPage() {
                                             >
                                         </div>
 
+                                        <div class="registration-field">
+                                            <label for="student-id">
+                                                Student ID (Optional)
+                                            </label>
+
+                                            <input
+                                                type="text"
+                                                id="student-id"
+                                                name="student_id"
+                                                placeholder="e.g. 1BM23CS001"
+                                                maxlength="50"
+                                            >
+                                        </div>
+
                                         <button
                                             type="submit"
                                             class="event-details-button"
@@ -394,6 +425,9 @@ function setupRegistrationForm(eventId) {
             .getElementById("student-email")
             .value.trim();
 
+        const studentIdInput = document.getElementById("student-id");
+        const studentId = studentIdInput ? studentIdInput.value.trim() : "";
+
         if (!studentName || !email) {
             message.textContent = "Please fill in all fields.";
             message.style.color = "#ff8585";
@@ -417,7 +451,8 @@ function setupRegistrationForm(eventId) {
                     body: JSON.stringify({
                         event_id: eventId,
                         student_name: studentName,
-                        email: email
+                        email: email,
+                        student_id: studentId
                     })
                 }
             );

@@ -4,7 +4,9 @@
    Backend-connected student homepage
 ======================================== */
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL =
+    (window.CAMPUSCONNECT_CONFIG && window.CAMPUSCONNECT_CONFIG.API_BASE_URL) ||
+    "http://localhost:5000/api";
 
 let clubs = [];
 let events = [];
@@ -206,9 +208,10 @@ function renderEvents(eventsToRender = events) {
 
     if (eventsToRender.length === 0) {
         eventGrid.innerHTML = `
-            <p class="no-events-message">
-                No events match your search. Try changing your filters.
-            </p>
+            <div class="event-empty no-events-message">
+                <h3>No matching events</h3>
+                <p>No events match your search. Try changing your filters.</p>
+            </div>
         `;
         return;
     }
@@ -216,6 +219,7 @@ function renderEvents(eventsToRender = events) {
     eventGrid.innerHTML = eventsToRender.map(event => {
         const date = formatEventDate(event.date);
         const organiserClub = getClubByName(event.club);
+        const isCancelled = String(event.status || "").trim().toLowerCase() === "cancelled";
 
         const clubLink = organiserClub
             ? `club-details.html?id=${encodeURIComponent(organiserClub.id)}`
@@ -231,7 +235,7 @@ function renderEvents(eventsToRender = events) {
                     >
 
                     <span class="event-type">
-                        ${escapeHTML(event.category || "Event")}
+                        ${isCancelled ? "CANCELLED · " : ""}${escapeHTML(event.category || "Event")}
                     </span>
 
                     <div class="event-date-badge">
@@ -300,7 +304,8 @@ function filterEvents() {
         const matchesSearch = searchableText.includes(searchTerm);
 
         const matchesClub =
-            selectedClub === "all" || event.club === selectedClub;
+            selectedClub === "all" ||
+            String(event.club || "").toLowerCase() === String(selectedClub).toLowerCase();
 
         const eventDate = new Date(event.date + "T00:00:00");
 

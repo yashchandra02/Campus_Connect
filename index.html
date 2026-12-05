@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,21 +11,25 @@
     <!-- Login Page -->
     <section id="loginPage" class="login-container">
         <div class="login-card">
-            <h1>College Clubs & Events Portal</h1>
+            <h1>College Clubs &amp; Events Portal</h1>
             <p>Admin Portal</p>
 
             <form id="loginForm">
                 <label for="username">Username</label>
-                <input id="username" type="text"
+                <input id="username" type="text" autocomplete="username"
                        placeholder="Enter username" required>
 
                 <label for="password">Password</label>
-                <input id="password" type="password"
+                <input id="password" type="password" autocomplete="current-password"
                        placeholder="Enter password" required>
 
-                <button type="submit">Login</button>
-                <p id="loginMessage" class="message"></p>
+                <button type="submit" id="loginBtn">Login</button>
+                <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
             </form>
+
+            <p class="login-portal-link">
+                <a href="FEindex.html">← Back to Student Portal</a>
+            </p>
         </div>
     </section>
 
@@ -34,77 +37,176 @@
     <section id="dashboardPage" class="hidden">
         <header class="topbar">
             <div>
-                <h1>College Clubs & Events Portal</h1>
-                <p>Club Admin Dashboard</p>
+                <h1>College Clubs &amp; Events Portal</h1>
+                <p>Club Admin Dashboard <span id="adminIdentity" class="admin-badge"></span></p>
             </div>
-            <button id="logoutBtn" class="logout-btn">Logout</button>
+            <div class="topbar-actions">
+                <a href="FEindex.html" class="topbar-link">Student Portal ↗</a>
+                <button id="logoutBtn" class="logout-btn" type="button">Logout</button>
+            </div>
         </header>
 
+        <nav class="admin-tabs container" aria-label="Admin sections">
+            <button type="button" class="tab-btn active" data-tab="eventsSection">Events</button>
+            <button type="button" class="tab-btn" data-tab="clubsSection">Clubs</button>
+            <button type="button" class="tab-btn" data-tab="registrationsSection">Registrations</button>
+        </nav>
+
         <main class="container">
-            <div class="page-heading">
-                <div>
-                    <h2>Manage Events</h2>
-                    <p>Add, update and manage college events.</p>
-                </div>
-                <button id="addEventBtn">+ Add Event</button>
-            </div>
-
-            <!-- Add/Edit Event Form -->
-            <section id="eventFormSection" class="form-card hidden">
-                <h3 id="formTitle">Add New Event</h3>
-
-                <form id="eventForm">
-                    <label for="eventTitle">Event Name</label>
-                    <input id="eventTitle" type="text" required>
-
-                    <label for="eventClub">Club Name</label>
-                    <select id="eventClub" required>
-                        <option value="">Select a club</option>
-                        <option>IEEE</option>
-                        <option>OSCODE</option>
-                        <option>NSS</option>
-                        <option>Protocol</option>
-                    </select>
-
-                    <label for="eventDate">Date</label>
-                    <input id="eventDate" type="date" required>
-
-                    <label for="eventTime">Time</label>
-                    <input id="eventTime" type="time" required>
-
-                    <label for="eventVenue">Venue</label>
-                    <input id="eventVenue" type="text" required>
-
-                    <label for="eventDescription">Description</label>
-                    <textarea id="eventDescription" rows="3"
-                              required></textarea>
-
-                    <label for="eventRules">Rules / Instructions</label>
-                    <textarea id="eventRules" rows="2"></textarea>
-
-                    <label for="eventLink">Registration Link</label>
-                    <input id="eventLink" type="url"
-                           placeholder="https://example.com">
-
-                    <div class="form-actions">
-                        <button type="submit" id="saveBtn">Save Event</button>
-                        <button type="button" id="cancelBtn"
-                                class="secondary-btn">Cancel</button>
+            <!-- Events Management -->
+            <section id="eventsSection" class="admin-section">
+                <div class="page-heading">
+                    <div>
+                        <h2>Manage Events</h2>
+                        <p>Add, update, cancel and manage college events.</p>
                     </div>
-                </form>
+                    <button id="addEventBtn" type="button">+ Add Event</button>
+                </div>
+
+                <!-- Add/Edit Event Form -->
+                <section id="eventFormSection" class="form-card hidden">
+                    <h3 id="formTitle">Add New Event</h3>
+
+                    <form id="eventForm">
+                        <label for="eventTitle">Event Name</label>
+                        <input id="eventTitle" type="text" maxlength="150" required>
+
+                        <label for="eventClub">Club Name</label>
+                        <select id="eventClub" required>
+                            <option value="">Select a club</option>
+                        </select>
+
+                        <label for="eventCategory">Category</label>
+                        <input id="eventCategory" type="text" maxlength="60"
+                               placeholder="e.g. Workshop, Meetup, Exhibition">
+
+                        <div class="form-row">
+                            <div>
+                                <label for="eventDate">Date</label>
+                                <input id="eventDate" type="date" required>
+                            </div>
+                            <div>
+                                <label for="eventTime">Time</label>
+                                <input id="eventTime" type="time" required>
+                            </div>
+                        </div>
+
+                        <label for="eventVenue">Venue / Location</label>
+                        <input id="eventVenue" type="text" maxlength="150" required>
+
+                        <label for="eventStatus">Status</label>
+                        <select id="eventStatus">
+                            <option value="upcoming">Upcoming</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+
+                        <label for="eventDescription">Description</label>
+                        <textarea id="eventDescription" rows="3" maxlength="2000"
+                                  required></textarea>
+
+                        <label for="eventRules">Rules / Instructions</label>
+                        <textarea id="eventRules" rows="2" maxlength="2000"></textarea>
+
+                        <label for="eventLink">External Event Link (optional)</label>
+                        <input id="eventLink" type="url"
+                               placeholder="https://example.com">
+
+                        <label for="eventImage">Image Path or URL (optional)</label>
+                        <input id="eventImage" type="text"
+                               placeholder="images/campus-hero.jpg">
+
+                        <div class="form-actions">
+                            <button type="submit" id="saveBtn">Save Event</button>
+                            <button type="button" id="cancelBtn"
+                                    class="secondary-btn">Cancel</button>
+                        </div>
+                    </form>
+                </section>
+
+                <p id="statusMessage" class="status-message"
+                   aria-live="polite"></p>
+
+                <section>
+                    <h3>Existing Events</h3>
+                    <div id="eventsList" class="events-grid"></div>
+                </section>
             </section>
 
-            <p id="statusMessage" class="status-message"
-               aria-live="polite"></p>
+            <!-- Clubs Management -->
+            <section id="clubsSection" class="admin-section hidden">
+                <div class="page-heading">
+                    <div>
+                        <h2>Manage Clubs</h2>
+                        <p>Create, edit and manage student clubs.</p>
+                    </div>
+                    <button id="addClubBtn" type="button">+ Add Club</button>
+                </div>
 
-            <!-- Events List -->
-            <section>
-                <h3>Existing Events</h3>
-                <div id="eventsList" class="events-grid"></div>
+                <section id="clubFormSection" class="form-card hidden">
+                    <h3 id="clubFormTitle">Add New Club</h3>
+
+                    <form id="clubForm">
+                        <label for="clubName">Club Name</label>
+                        <input id="clubName" type="text" maxlength="100" required>
+
+                        <label for="clubCategory">Category</label>
+                        <input id="clubCategory" type="text" maxlength="60"
+                               placeholder="e.g. TECHNOLOGY, ART &amp; DESIGN" required>
+
+                        <label for="clubDescription">Description</label>
+                        <textarea id="clubDescription" rows="3" maxlength="1000"
+                                  required></textarea>
+
+                        <label for="clubImage">Image Path or URL (optional)</label>
+                        <input id="clubImage" type="text"
+                               placeholder="images/campus-hero.jpg">
+
+                        <div class="form-actions">
+                            <button type="submit" id="saveClubBtn">Save Club</button>
+                            <button type="button" id="cancelClubBtn"
+                                    class="secondary-btn">Cancel</button>
+                        </div>
+                    </form>
+                </section>
+
+                <p id="clubStatusMessage" class="status-message"
+                   aria-live="polite"></p>
+
+                <section>
+                    <h3>Existing Clubs</h3>
+                    <div id="clubsList" class="events-grid"></div>
+                </section>
+            </section>
+
+            <!-- Registrations Management -->
+            <section id="registrationsSection" class="admin-section hidden">
+                <div class="page-heading">
+                    <div>
+                        <h2>Event Registrations</h2>
+                        <p>View student registrations stored in the database.</p>
+                    </div>
+                    <button id="refreshRegistrationsBtn" type="button" class="secondary-btn">Refresh</button>
+                </div>
+
+                <div class="form-card filter-bar">
+                    <div class="filter-bar-inner">
+                        <label for="registrationEventFilter">Filter by Event</label>
+                        <select id="registrationEventFilter">
+                            <option value="">All Events</option>
+                        </select>
+                    </div>
+                    <p id="registrationCount" class="registration-count" aria-live="polite"></p>
+                </div>
+
+                <p id="registrationStatusMessage" class="status-message"
+                   aria-live="polite"></p>
+
+                <div id="registrationsList" class="registrations-wrap"></div>
             </section>
         </main>
     </section>
 
+    <script src="config.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

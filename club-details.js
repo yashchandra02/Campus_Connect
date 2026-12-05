@@ -1,5 +1,7 @@
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL =
+    (window.CAMPUSCONNECT_CONFIG && window.CAMPUSCONNECT_CONFIG.API_BASE_URL) ||
+    "http://localhost:5000/api";
 
 /* ---------- HELPER FUNCTIONS ---------- */
 
@@ -147,14 +149,16 @@ function renderClubEvents(events, club) {
         return;
     }
 
-    clubEventsContainer.innerHTML = clubEvents.map(event => `
+    clubEventsContainer.innerHTML = clubEvents.map(event => {
+        const isCancelled = String(event.status || "").trim().toLowerCase() === "cancelled";
+        return `
         <a
             href="event-details.html?id=${encodeURIComponent(event.id)}"
             class="club-detail-event-link"
             aria-label="View details for ${escapeHTML(event.title)}"
         >
 
-            <h3>${escapeHTML(event.title)}</h3>
+            <h3>${escapeHTML(event.title)}${isCancelled ? " (Cancelled)" : ""}</h3>
 
             <p>
                 ${escapeHTML(event.description || "No description available.")}
@@ -180,7 +184,8 @@ function renderClubEvents(events, club) {
             </span>
 
         </a>
-    `).join("");
+    `;
+    }).join("");
 }
 
 /* ---------- INITIALISE PAGE ---------- */
