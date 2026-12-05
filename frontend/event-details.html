@@ -21,7 +21,7 @@
         .event-details-page {
             width: min(1100px, 100%);
             margin: 0 auto;
-            padding: 36px 24px 80px;
+            padding: 112px 24px 80px;
         }
 
         .event-details-back {
@@ -131,6 +131,29 @@
             color: #f7f3eb;
             line-height: 1.7;
             overflow-wrap: anywhere;
+        }
+
+        .event-rules-section {
+            margin-top: 28px;
+            padding: 20px;
+            border: 1px solid #45433e;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .event-rules-section h2 {
+            margin: 0 0 8px;
+            color: #d6b56d;
+            font-size: 0.9rem;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        .event-rules-section p {
+            margin: 0;
+            color: #f7f3eb;
+            line-height: 1.7;
+            white-space: pre-line;
         }
 
         .event-details-actions {
@@ -276,7 +299,7 @@
 
         @media (max-width: 700px) {
             .event-details-page {
-                padding: 28px 18px 56px;
+                padding: 96px 18px 56px;
             }
 
             .event-details-banner img {
@@ -341,16 +364,23 @@
 
 <body>
     <header class="site-header">
-        <div class="container header-container">
-            <a class="logo" href="FEindex.html">CampusConnect</a>
+        <nav class="navbar container" aria-label="Main navigation">
+            <a class="logo" href="FEindex.html" aria-label="CampusConnect home">
+                <span class="logo-symbol" aria-hidden="true">✳</span>
+                <span class="logo-text">Campus<span>Connect</span></span>
+            </a>
 
-            <nav aria-label="Main navigation">
-                <a href="FEindex.html#home">Home</a>
-                <a href="FEindex.html#clubs">Clubs</a>
-                <a href="FEindex.html#events">Events</a>
-                <a href="FEindex.html#about">About</a>
-            </nav>
-        </div>
+            <div class="nav-links">
+                <a class="nav-link" href="FEindex.html#home">Home</a>
+                <a class="nav-link" href="FEindex.html#clubs">Clubs</a>
+                <a class="nav-link active" href="FEindex.html#events">Events</a>
+                <a class="nav-link" href="FEindex.html#about">About</a>
+            </div>
+
+            <a class="nav-cta" href="FEindex.html#clubs">
+                Explore Clubs <span aria-hidden="true">↗</span>
+            </a>
+        </nav>
     </header>
 
     <main class="event-details-page">
@@ -365,9 +395,27 @@
         </section>
     </main>
 
-    <footer>
-        <div class="container">
-            <p>© 2026 CampusConnect. All rights reserved.</p>
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <a class="logo footer-logo" href="FEindex.html#home">
+                <span class="logo-symbol" aria-hidden="true">✳</span>
+                <span class="logo-text">Campus<span>Connect</span></span>
+            </a>
+
+            <p class="footer-message">
+                Life happens between lectures.
+            </p>
+
+            <div class="footer-links">
+                <a href="FEindex.html#clubs">Clubs</a>
+                <a href="FEindex.html#events">Events</a>
+                <a href="FEindex.html#about">About</a>
+                <a href="index.html">Admin Portal</a>
+            </div>
+
+            <p class="footer-credit">
+                CAMPUSCONNECT <span>·</span> A STUDENT PROJECT
+            </p>
         </div>
     </footer>
 
