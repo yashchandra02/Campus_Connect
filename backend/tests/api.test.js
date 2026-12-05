@@ -1,105 +1,676 @@
-
-const { test } = require("node:test");
+const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const crypto = require("node:crypto");
 
-const API = "http://localhost:5000";
+// Isolate test environment before loading backend modules
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "campusconnect-test-"));
+const testDbPath = path.join(tempDir, "test_campus_connect.db");
 
-test("Health endpoint returns OK", async () => {
-  const response = await fetch(`${API}/api/health`);
-  assert.equal(response.status, 200);
+process.env.NODE_ENV = "test";
+process.env.DB_PATH = testDbPath;
+process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
 
-  const data = await response.json();
-  assert.equal(data.status, "ok");
-});
+const { app } = require("../server");
+const {
+  initializeDatabase,
+  closeDatabase,
+  createAdminUser,
+  run
+} = require("../database");
+const { signToken } = require("../utils/auth");
 
-test("Clubs endpoint returns a list", async () => {
-  const response = await fetch(`${API}/api/clubs`);
-  assert.equal(response.status, 200);
+let server;
+let baseUrl;
+let adminToken;
+let viewerToken;
+const testAdminCreds = {
+  username: "test_admin",
+  email: "admin@test.edu",
+  password: "TestAdminPassword!9"
+};
+const testViewerCreds = {
+  username: "test_viewer",
+  email: "viewer@test.edu",
+  password: "TestViewerPassword!9"
+};
 
-  const data = await response.json();
-  assert.ok(Array.isArray(data));
-  assert.ok(data.length > 0);
-});
+function offsetDateDays(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0")
+  ].join("-");
+}
 
-test("Events endpoint returns a list", async () => {
-  const response = await fetch(`${API}/api/events`);
-  assert.equal(response.status, 200);
+async function api(route, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+  if (options.body !== undefined && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
 
-  const data = await response.json();
-  assert.ok(Array.isArray(data));
-});
-
-test("Public access to registrations is blocked", async () => {
-  const response = await fetch(`${API}/api/registrations`);
-  assert.equal(response.status, 403);
-});
-
-test("Registration rejects a missing student name", async () => {
-  const response = await fetch(`${API}/api/registrations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      event_id: 1,
-      email: "test@example.com"
-    })
+  const response = await fetch(`${baseUrl}${route}`, {
+    method: options.method || "GET",
+    headers,
+    body: typeof options.body === "string"
+      ? options.body
+      : options.body !== undefined
+        ? JSON.stringify(options.body)
+        : undefined
   });
 
-  assert.equal(response.status, 400);
-});
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
 
-test("Registration rejects an invalid email", async () => {
-  const response = await fetch(`${API}/api/registrations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      event_id: 1,
-      student_name: "Test Student",
-      email: "invalid-email"
-    })
+  return { status: response.status, data };
+}
+
+describe("CampusConnect Backend API", () => {
+  before(async () => {
+    await initializeDatabase({ dbPath: testDbPath });
+    // Verify idempotent re-initialization does not fail or duplicate seed data
+    await initializeDatabase({ dbPath: testDbPath });
+
+    await createAdminUser({ ...testAdminCreds, role: "admin" });
+    await createAdminUser({ ...testViewerCreds, role: "viewer" });
+
+    await new Promise(resolve => {
+      server = app.listen(0, "127.0.0.1", () => {
+        const addr = server.address();
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+
+    const loginRes = await api("/api/auth/login", {
+      method: "POST",
+      body: {
+        username: testAdminCreds.username,
+        password: testAdminCreds.password
+      }
+    });
+    assert.equal(loginRes.status, 200);
+    adminToken = loginRes.data.token;
+
+    const viewerLogin = await api("/api/auth/login", {
+      method: "POST",
+      body: {
+        username: testViewerCreds.username,
+        password: testViewerCreds.password
+      }
+    });
+    assert.equal(viewerLogin.status, 200);
+    viewerToken = viewerLogin.data.token;
   });
 
-  assert.equal(response.status, 400);
-});
-
-test("Registration rejects a non-existent event", async () => {
-  const response = await fetch(`${API}/api/registrations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      event_id: 9999,
-      student_name: "Test Student",
-      email: "test@example.com"
-    })
+  after(async () => {
+    if (server) {
+      await new Promise(resolve => server.close(resolve));
+    }
+    await closeDatabase();
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  assert.equal(response.status, 404);
-});
+  describe("Health & Core Error Handling", () => {
+    it("GET /api/health returns ok", async () => {
+      const res = await api("/api/health");
+      assert.equal(res.status, 200);
+      assert.equal(res.data.status, "ok");
+    });
 
-test("Registration rejects a non-string student ID", async () => {
-  const response = await fetch(`${API}/api/registrations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      event_id: 1,
-      student_name: "Test Student",
-      email: "test@example.com",
-      student_id: 12345
-    })
+    it("unknown endpoint returns 404", async () => {
+      const res = await api("/api/unknown-route");
+      assert.equal(res.status, 404);
+    });
+
+    it("malformed JSON body returns 400", async () => {
+      const res = await api("/api/auth/login", {
+        method: "POST",
+        body: "{bad-json"
+      });
+      assert.equal(res.status, 400);
+    });
   });
 
-  assert.equal(response.status, 400);
-});
+  describe("Authentication & Authorization", () => {
+    it("rejects missing credentials with 400", async () => {
+      const res = await api("/api/auth/login", {
+        method: "POST",
+        body: { username: testAdminCreds.username }
+      });
+      assert.equal(res.status, 400);
+    });
 
-test("Registration rejects a past event", async () => {
-  const response = await fetch(`${API}/api/registrations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      event_id: 2,
-      student_name: "Test Student",
-      email: "test@example.com"
-    })
+    it("rejects incorrect credentials with 401", async () => {
+      const res = await api("/api/auth/login", {
+        method: "POST",
+        body: { username: testAdminCreds.username, password: "WrongPassword!" }
+      });
+      assert.equal(res.status, 401);
+    });
+
+    it("rejects missing token on protected route with 401", async () => {
+      const res = await api("/api/registrations");
+      assert.equal(res.status, 401);
+    });
+
+    it("rejects invalid token with 401", async () => {
+      const res = await api("/api/registrations", { token: "not.a.valid.token" });
+      assert.equal(res.status, 401);
+    });
+
+    it("rejects expired token with 401", async () => {
+      const expired = signToken({ sub: 1, username: testAdminCreds.username, role: "admin" }, -60);
+      const res = await api("/api/registrations", { token: expired.token });
+      assert.equal(res.status, 401);
+    });
+
+    it("rejects authenticated non-admin role with 403", async () => {
+      const res = await api("/api/registrations", { token: viewerToken });
+      assert.equal(res.status, 403);
+    });
+
+    it("authenticated admin can access /api/auth/me", async () => {
+      const res = await api("/api/auth/me", { token: adminToken });
+      assert.equal(res.status, 200);
+      assert.equal(res.data.admin.username, testAdminCreds.username);
+    });
+
+    it("logout revokes token so subsequent access fails with 401", async () => {
+      const loginRes = await api("/api/auth/login", {
+        method: "POST",
+        body: {
+          username: testAdminCreds.username,
+          password: testAdminCreds.password
+        }
+      });
+      assert.equal(loginRes.status, 200);
+      const tempToken = loginRes.data.token;
+
+      const logoutRes = await api("/api/auth/logout", {
+        method: "POST",
+        token: tempToken
+      });
+      assert.equal(logoutRes.status, 200);
+
+      const afterLogout = await api("/api/auth/me", { token: tempToken });
+      assert.equal(afterLogout.status, 401);
+    });
   });
 
-  assert.equal(response.status, 400);
+  describe("Clubs CRUD", () => {
+    let createdClubId;
+
+    it("GET /api/clubs lists seeded clubs without duplicates", async () => {
+      const res = await api("/api/clubs");
+      assert.equal(res.status, 200);
+      assert.equal(res.data.length, 4);
+    });
+
+    it("GET /api/clubs/:id returns club details and handles invalid/missing IDs", async () => {
+      const listRes = await api("/api/clubs");
+      const firstId = listRes.data[0].id;
+
+      const detailRes = await api(`/api/clubs/${firstId}`);
+      assert.equal(detailRes.status, 200);
+      assert.equal(detailRes.data.id, firstId);
+
+      const invalidRes = await api("/api/clubs/abc");
+      assert.equal(invalidRes.status, 400);
+
+      const missingRes = await api("/api/clubs/99999");
+      assert.equal(missingRes.status, 404);
+    });
+
+    it("requires authentication to create, update, or delete clubs", async () => {
+      const postRes = await api("/api/clubs", {
+        method: "POST",
+        body: { name: "Unauth Club", category: "TECH", description: "Test" }
+      });
+      assert.equal(postRes.status, 401);
+    });
+
+    it("creates a club and rejects invalid or duplicate club names", async () => {
+      const invalidRes = await api("/api/clubs", {
+        method: "POST",
+        token: adminToken,
+        body: { name: "Missing Desc", category: "TECH" }
+      });
+      assert.equal(invalidRes.status, 400);
+
+      const createRes = await api("/api/clubs", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          name: "Robotics Guild",
+          category: "ENGINEERING",
+          description: "Build autonomous robots."
+        }
+      });
+      assert.equal(createRes.status, 201);
+      createdClubId = createRes.data.id;
+
+      const dupRes = await api("/api/clubs", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          name: "robotics guild",
+          category: "ENGINEERING",
+          description: "Duplicate check"
+        }
+      });
+      assert.equal(dupRes.status, 409);
+    });
+
+    it("updates a club and handles missing club update", async () => {
+      const updateRes = await api(`/api/clubs/${createdClubId}`, {
+        method: "PUT",
+        token: adminToken,
+        body: { description: "Updated robotics description." }
+      });
+      assert.equal(updateRes.status, 200);
+      assert.equal(updateRes.data.description, "Updated robotics description.");
+
+      const missingRes = await api("/api/clubs/99999", {
+        method: "PUT",
+        token: adminToken,
+        body: { name: "Ghost Club" }
+      });
+      assert.equal(missingRes.status, 404);
+    });
+
+    it("deletes an unused club and rejects missing club deletion", async () => {
+      const delRes = await api(`/api/clubs/${createdClubId}`, {
+        method: "DELETE",
+        token: adminToken
+      });
+      assert.equal(delRes.status, 200);
+
+      const missingRes = await api(`/api/clubs/${createdClubId}`, {
+        method: "DELETE",
+        token: adminToken
+      });
+      assert.equal(missingRes.status, 404);
+    });
+  });
+
+  describe("Events CRUD, Validation & Integration", () => {
+    let createdEventId;
+
+    it("GET /api/events lists and filters events by club and category", async () => {
+      const allRes = await api("/api/events");
+      assert.equal(allRes.status, 200);
+      assert.ok(allRes.data.length >= 6);
+
+      const byClub = await api("/api/events?club=CodeCraft");
+      assert.equal(byClub.status, 200);
+      assert.ok(byClub.data.length > 0);
+      assert.ok(byClub.data.every(e => e.club === "CodeCraft"));
+
+      const byCat = await api("/api/events?category=Workshop");
+      assert.equal(byCat.status, 200);
+      assert.ok(byCat.data.length > 0);
+      assert.ok(byCat.data.every(e => e.category === "Workshop"));
+    });
+
+    it("rejects invalid event payloads, impossible dates, and unknown clubs", async () => {
+      const missingField = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: { title: "Incomplete" }
+      });
+      assert.equal(missingField.status, 400);
+
+      const invalidDate = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Bad Date Event",
+          club: "CodeCraft",
+          date: "2026-99-99",
+          time: "14:00",
+          location: "Hall A",
+          description: "Invalid calendar date."
+        }
+      });
+      assert.equal(invalidDate.status, 400);
+
+      const feb30 = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Feb 30 Event",
+          club: "CodeCraft",
+          date: "2026-02-30",
+          time: "14:00",
+          location: "Hall A",
+          description: "Impossible date."
+        }
+      });
+      assert.equal(feb30.status, 400);
+
+      const unknownClub = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Unknown Club Event",
+          club: "NonExistentClub",
+          date: offsetDateDays(10),
+          time: "14:00",
+          location: "Hall A",
+          description: "Club does not exist."
+        }
+      });
+      assert.equal(unknownClub.status, 400);
+    });
+
+    it("creates, retrieves, updates, and deletes an event end-to-end", async () => {
+      const futureDate = offsetDateDays(14);
+      const createRes = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Integration Test Summit",
+          club: "CodeCraft",
+          category: "Seminar",
+          date: futureDate,
+          time: "15:30",
+          location: "Auditorium B",
+          description: "Testing full lifecycle.",
+          rules: "Bring student ID.",
+          link: "https://example.com/summit"
+        }
+      });
+      assert.equal(createRes.status, 201);
+      createdEventId = createRes.data.id;
+      assert.equal(createRes.data.status, "upcoming");
+
+      // Visible in GET /api/events and GET /api/events/:id
+      const listRes = await api("/api/events");
+      assert.ok(listRes.data.some(e => e.id === createdEventId));
+
+      const getRes = await api(`/api/events/${createdEventId}`);
+      assert.equal(getRes.status, 200);
+      assert.equal(getRes.data.title, "Integration Test Summit");
+
+      // Update event
+      const updateRes = await api(`/api/events/${createdEventId}`, {
+        method: "PUT",
+        token: adminToken,
+        body: { title: "Updated Test Summit", location: "Room 301" }
+      });
+      assert.equal(updateRes.status, 200);
+      assert.equal(updateRes.data.title, "Updated Test Summit");
+      assert.equal(updateRes.data.location, "Room 301");
+
+      // Delete event and confirm 404 afterwards
+      const delRes = await api(`/api/events/${createdEventId}`, {
+        method: "DELETE",
+        token: adminToken
+      });
+      assert.equal(delRes.status, 200);
+
+      const afterDelete = await api(`/api/events/${createdEventId}`);
+      assert.equal(afterDelete.status, 404);
+    });
+
+    it("handles missing events on GET, PUT, DELETE", async () => {
+      assert.equal((await api("/api/events/99999")).status, 404);
+      assert.equal(
+        (await api("/api/events/99999", {
+          method: "PUT",
+          token: adminToken,
+          body: { title: "Missing" }
+        })).status,
+        404
+      );
+      assert.equal(
+        (await api("/api/events/99999", {
+          method: "DELETE",
+          token: adminToken
+        })).status,
+        404
+      );
+    });
+  });
+
+  describe("Registrations & Admin Retrieval", () => {
+    let upcomingEventId;
+    let pastEventId;
+    let cancelledEventId;
+
+    before(async () => {
+      const upcoming = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Open Registration Event",
+          club: "CodeCraft",
+          category: "Workshop",
+          date: offsetDateDays(7),
+          time: "11:00",
+          location: "Lab 1",
+          description: "Upcoming test event."
+        }
+      });
+      assert.equal(upcoming.status, 201);
+      upcomingEventId = upcoming.data.id;
+
+      const past = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Past Test Event",
+          club: "Creative Canvas",
+          category: "Workshop",
+          date: offsetDateDays(-5),
+          time: "10:00",
+          location: "Studio 1",
+          description: "Past test event."
+        }
+      });
+      assert.equal(past.status, 201);
+      pastEventId = past.data.id;
+
+      const cancelled = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Cancelled Test Event",
+          club: "Echo Music Society",
+          category: "Performance",
+          date: offsetDateDays(10),
+          time: "18:00",
+          location: "Stage",
+          description: "Cancelled test event.",
+          status: "cancelled"
+        }
+      });
+      assert.equal(cancelled.status, 201);
+      cancelledEventId = cancelled.data.id;
+    });
+
+    it("allows valid student registration (with and without student_id) and persists it", async () => {
+      const res1 = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Alice Student",
+          email: "Alice@College.edu",
+          student_id: "1BM23CS001"
+        }
+      });
+      assert.equal(res1.status, 201);
+
+      const res2 = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Bob Student",
+          email: "bob@college.edu"
+        }
+      });
+      assert.equal(res2.status, 201);
+
+      const listRes = await api(`/api/registrations?event_id=${upcomingEventId}`, {
+        token: adminToken
+      });
+      assert.equal(listRes.status, 200);
+      assert.equal(listRes.data.length, 2);
+      assert.ok(listRes.data.some(r => r.email === "alice@college.edu" && r.student_id === "1BM23CS001"));
+      assert.ok(listRes.data.some(r => r.email === "bob@college.edu" && r.student_id === ""));
+    });
+
+    it("rejects duplicate registration with 409", async () => {
+      const dupRes = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Alice Again",
+          email: "alice@college.edu"
+        }
+      });
+      assert.equal(dupRes.status, 409);
+    });
+
+    it("rejects missing student name, invalid email, invalid event ID, non-existent event, and invalid student ID", async () => {
+      const missingName = await api("/api/registrations", {
+        method: "POST",
+        body: { event_id: upcomingEventId, email: "noname@college.edu" }
+      });
+      assert.equal(missingName.status, 400);
+
+      const badEmail = await api("/api/registrations", {
+        method: "POST",
+        body: { event_id: upcomingEventId, student_name: "Test", email: "not-an-email" }
+      });
+      assert.equal(badEmail.status, 400);
+
+      const badEventId = await api("/api/registrations", {
+        method: "POST",
+        body: { event_id: "abc", student_name: "Test", email: "ok@college.edu" }
+      });
+      assert.equal(badEventId.status, 400);
+
+      const missingEvent = await api("/api/registrations", {
+        method: "POST",
+        body: { event_id: 999999, student_name: "Test", email: "ok@college.edu" }
+      });
+      assert.equal(missingEvent.status, 404);
+
+      const badStudentIdType = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Test",
+          email: "badid1@college.edu",
+          student_id: 12345
+        }
+      });
+      assert.equal(badStudentIdType.status, 400);
+
+      const badStudentIdChars = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Test",
+          email: "badid2@college.edu",
+          student_id: "<script>alert(1)</script>"
+        }
+      });
+      assert.equal(badStudentIdChars.status, 400);
+    });
+
+    it("rejects registration for past and cancelled events", async () => {
+      const pastRes = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: pastEventId,
+          student_name: "Late Student",
+          email: "late@college.edu"
+        }
+      });
+      assert.equal(pastRes.status, 400);
+
+      const cancelledRes = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: cancelledEventId,
+          student_name: "Unlucky Student",
+          email: "cancel@college.edu"
+        }
+      });
+      assert.equal(cancelledRes.status, 400);
+    });
+
+    it("blocks unauthenticated registration listing", async () => {
+      const unauth = await api("/api/registrations");
+      assert.equal(unauth.status, 401);
+    });
+  });
+
+  describe("Club Rename Cascade & Delete Guard", () => {
+    it("renaming a club cascades to its events, and deleting a club with events returns 409", async () => {
+      const clubRes = await api("/api/clubs", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          name: "Temp Club A",
+          category: "SCIENCE",
+          description: "Cascade test club."
+        }
+      });
+      assert.equal(clubRes.status, 201);
+      const clubId = clubRes.data.id;
+
+      const evRes = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Cascade Event",
+          club: "Temp Club A",
+          date: offsetDateDays(5),
+          time: "12:00",
+          location: "Hall 2",
+          description: "Testing cascade."
+        }
+      });
+      assert.equal(evRes.status, 201);
+      const eventId = evRes.data.id;
+
+      // Deleting club while event exists -> 409
+      const blockedDelete = await api(`/api/clubs/${clubId}`, {
+        method: "DELETE",
+        token: adminToken
+      });
+      assert.equal(blockedDelete.status, 409);
+
+      // Rename club -> event updates automatically
+      const renameRes = await api(`/api/clubs/${clubId}`, {
+        method: "PUT",
+        token: adminToken,
+        body: { name: "Temp Club B" }
+      });
+      assert.equal(renameRes.status, 200);
+
+      const updatedEvent = await api(`/api/events/${eventId}`);
+      assert.equal(updatedEvent.status, 200);
+      assert.equal(updatedEvent.data.club, "Temp Club B");
+
+      // Clean up
+      assert.equal((await api(`/api/events/${eventId}`, { method: "DELETE", token: adminToken })).status, 200);
+      assert.equal((await api(`/api/clubs/${clubId}`, { method: "DELETE", token: adminToken })).status, 200);
+    });
+  });
 });
