@@ -1,15 +1,70 @@
-
 const sqlite3 = require("sqlite3").verbose();
 const fs = require("fs");
 const path = require("path");
+const { hashPassword } = require("./utils/auth");
 
-const dataDir = path.join(__dirname, "database");
-fs.mkdirSync(dataDir, { recursive: true });
-const db = new sqlite3.Database(path.join(dataDir, "campus_connect.db"));
+const DEFAULT_DB_PATH = path.join(__dirname, "database", "campus_connect.db");
+
+let activeDbPath = null;
+let db = null;
+let txQueue = Promise.resolve();
+
+function resolveDbPath(customPath) {
+  if (customPath) {
+    return customPath;
+  }
+  if (process.env.DB_PATH && process.env.DB_PATH.trim()) {
+    return process.env.DB_PATH.trim();
+  }
+  return DEFAULT_DB_PATH;
+}
+
+function getDb() {
+  const targetPath = resolveDbPath();
+  if (!db || activeDbPath !== targetPath) {
+    if (db) {
+      db.close();
+    }
+    if (targetPath !== ":memory:") {
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    }
+    activeDbPath = targetPath;
+    db = new sqlite3.Database(targetPath);
+  }
+  return db;
+}
+
+function openDatabaseAt(targetPath) {
+  if (db && activeDbPath === targetPath) {
+    return Promise.resolve(db);
+  }
+
+  return closeDatabase().then(() => {
+    if (targetPath !== ":memory:") {
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    }
+    activeDbPath = targetPath;
+    db = new sqlite3.Database(targetPath);
+    return db;
+  });
+}
+
+function closeDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!db) {
+      activeDbPath = null;
+      return resolve();
+    }
+    const closing = db;
+    db = null;
+    activeDbPath = null;
+    closing.close(err => (err ? reject(err) : resolve()));
+  });
+}
 
 function run(sql, params = []) {
   return new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
+    getDb().run(sql, params, function (err) {
       if (err) reject(err);
       else resolve({ id: this.lastID, changes: this.changes });
     });
@@ -18,66 +73,187 @@ function run(sql, params = []) {
 
 function all(sql, params = []) {
   return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows));
+    getDb().all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
   });
 }
 
 function get(sql, params = []) {
   return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => err ? reject(err) : resolve(row));
+    getDb().get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
   });
 }
 
-async function initializeDatabase() {
-  await run("PRAGMA foreign_keys = ON");
+/**
+ * Execute an async callback inside a serialized SQLite transaction.
+ */
+function withTransaction(work) {
+  const next = txQueue.then(async () => {
+    await run("BEGIN IMMEDIATE TRANSACTION");
+    try {
+      const result = await work();
+      await run("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        await run("ROLLBACK");
+      } catch (_) {
+        // Ignore rollback error if transaction was already closed
+      }
+      throw err;
+    }
+  });
 
-  await run(`CREATE TABLE IF NOT EXISTS clubs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    category TEXT NOT NULL,
-    description TEXT NOT NULL,
-    image TEXT DEFAULT '',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  txQueue = next.catch(() => {});
+  return next;
+}
+
+const MIGRATIONS = [
+  {
+    id: "001_initial_schema",
+    up: async () => {
+      await run(`CREATE TABLE IF NOT EXISTS clubs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        image TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )`);
+
+      await run(`CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        club TEXT NOT NULL,
+        category TEXT DEFAULT '',
+        date TEXT NOT NULL,
+        time TEXT NOT NULL,
+        location TEXT NOT NULL,
+        description TEXT NOT NULL,
+        rules TEXT DEFAULT '',
+        link TEXT DEFAULT '',
+        image TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )`);
+
+      await run(`CREATE TABLE IF NOT EXISTS registrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL,
+        student_name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        student_id TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE,
+        UNIQUE(event_id, email)
+      )`);
+    }
+  },
+  {
+    id: "002_event_status_and_admin_auth",
+    up: async () => {
+      const eventColumns = await all("PRAGMA table_info(events)");
+      const hasStatus = eventColumns.some(col => col.name === "status");
+      if (!hasStatus) {
+        await run("ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'upcoming'");
+      }
+
+      await run(`CREATE TABLE IF NOT EXISTS admin_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        email TEXT UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )`);
+
+      await run(`CREATE TABLE IF NOT EXISTS admin_sessions (
+        jti TEXT PRIMARY KEY,
+        admin_id INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(admin_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      )`);
+    }
+  },
+  {
+    id: "003_refresh_past_sample_events",
+    up: async () => {
+      const sampleDateUpdates = [
+        ["Buildathon 2026", "2026-10-24", "2026-12-19"],
+        ["Design Your World", "2026-10-26", "2026-12-22"],
+        ["Campus Open Mic", "2026-10-28", "2027-01-09"],
+        ["Green Campus Drive", "2026-10-30", "2027-01-16"],
+        ["Coding Night", "2026-11-02", "2027-01-23"],
+        ["Creative Showcase", "2026-11-05", "2027-01-30"]
+      ];
+
+      for (const [title, oldDate, newDate] of sampleDateUpdates) {
+        await run(
+          "UPDATE events SET date = ? WHERE title = ? AND date = ?",
+          [newDate, title, oldDate]
+        );
+      }
+    }
+  }
+];
+
+async function runMigrations() {
+  await run(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    id TEXT PRIMARY KEY,
+    applied_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
 
-  await run(`CREATE TABLE IF NOT EXISTS events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    club TEXT NOT NULL,
-    category TEXT DEFAULT '',
-    date TEXT NOT NULL,
-    time TEXT NOT NULL,
-    location TEXT NOT NULL,
-    description TEXT NOT NULL,
-    rules TEXT DEFAULT '',
-    link TEXT DEFAULT '',
-    image TEXT DEFAULT '',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`);
+  const appliedRows = await all("SELECT id FROM schema_migrations");
+  const appliedIds = new Set(appliedRows.map(r => r.id));
 
-  await run(`CREATE TABLE IF NOT EXISTS registrations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    event_id INTEGER NOT NULL,
-    student_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    student_id TEXT DEFAULT '',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE,
-    UNIQUE(event_id, email)
-  )`);
+  for (const migration of MIGRATIONS) {
+    if (appliedIds.has(migration.id)) {
+      continue;
+    }
 
+    await withTransaction(async () => {
+      await migration.up();
+      await run("INSERT INTO schema_migrations (id) VALUES (?)", [migration.id]);
+    });
+  }
+}
+
+async function seedInitialData() {
   const clubCount = await get("SELECT COUNT(*) AS count FROM clubs");
 
   if (clubCount.count === 0) {
     const clubs = [
-      ["CodeCraft","TECHNOLOGY","Build projects, explore new technologies, and grow your coding skills together.","images/campus-hero.jpg"],
-      ["Creative Canvas","ART & DESIGN","Explore your creativity through design, illustration, photography, and art.","images/campus-hero.jpg"],
-      ["Echo Music Society","MUSIC","Connect with fellow music lovers, jam together, and perform on campus.","images/campus-hero.jpg"],
-      ["Impact Collective","SOCIAL IMPACT","Make a difference through volunteering, community projects, and campus initiatives.","images/campus-hero.jpg"]
+      [
+        "CodeCraft",
+        "TECHNOLOGY",
+        "Build projects, explore new technologies, and grow your coding skills together.",
+        "images/campus-hero.jpg"
+      ],
+      [
+        "Creative Canvas",
+        "ART & DESIGN",
+        "Explore your creativity through design, illustration, photography, and art.",
+        "images/campus-hero.jpg"
+      ],
+      [
+        "Echo Music Society",
+        "MUSIC",
+        "Connect with fellow music lovers, jam together, and perform on campus.",
+        "images/campus-hero.jpg"
+      ],
+      [
+        "Impact Collective",
+        "SOCIAL IMPACT",
+        "Make a difference through volunteering, community projects, and campus initiatives.",
+        "images/campus-hero.jpg"
+      ]
     ];
 
     for (const c of clubs) {
-      await run("INSERT INTO clubs(name,category,description,image) VALUES(?,?,?,?)", c);
+      await run(
+        "INSERT INTO clubs(name, category, description, image) VALUES(?, ?, ?, ?)",
+        c
+      );
     }
   }
 
@@ -85,18 +261,172 @@ async function initializeDatabase() {
 
   if (eventCount.count === 0) {
     const events = [
-      ["Buildathon 2026","CodeCraft","Workshop","2026-10-24","10:00 AM","Innovation Lab","Team up with fellow students to build creative solutions to real-world problems.","","", "images/campus-hero.jpg"],
-      ["Design Your World","Creative Canvas","Workshop","2026-10-26","2:00 PM","Design Studio","Explore visual storytelling, creative thinking, and the fundamentals of design.","","", "images/campus-hero.jpg"],
-      ["Campus Open Mic","Echo Music Society","Performance","2026-10-28","5:00 PM","Main Auditorium","Enjoy an evening of live music, singing, and performances by fellow students.","","", "images/campus-hero.jpg"],
-      ["Green Campus Drive","Impact Collective","Community","2026-10-30","9:00 AM","College Garden","Join fellow volunteers for a campus clean-up and sustainability initiative.","","", "images/campus-hero.jpg"],
-      ["Coding Night","CodeCraft","Meetup","2026-11-02","4:00 PM","Computer Lab 2","Share ideas, solve coding challenges, and learn from other student developers.","","", "images/campus-hero.jpg"],
-      ["Creative Showcase","Creative Canvas","Exhibition","2026-11-05","12:00 PM","Student Centre","Discover original student artwork, photography, illustrations, and design projects.","","", "images/campus-hero.jpg"]
+      [
+        "Buildathon 2026",
+        "CodeCraft",
+        "Workshop",
+        "2026-12-19",
+        "10:00 AM",
+        "Innovation Lab",
+        "Team up with fellow students to build creative solutions to real-world problems.",
+        "Bring your laptop and student ID. Teams of up to 4 participants are welcome.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Design Your World",
+        "Creative Canvas",
+        "Workshop",
+        "2026-12-22",
+        "2:00 PM",
+        "Design Studio",
+        "Explore visual storytelling, creative thinking, and the fundamentals of design.",
+        "Open to beginners and experienced designers. All sketching materials provided.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Campus Open Mic",
+        "Echo Music Society",
+        "Performance",
+        "2027-01-09",
+        "5:00 PM",
+        "Main Auditorium",
+        "Enjoy an evening of live music, singing, and performances by fellow students.",
+        "Performers should check in 20 minutes early at the backstage desk.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Green Campus Drive",
+        "Impact Collective",
+        "Community",
+        "2027-01-16",
+        "9:00 AM",
+        "College Garden",
+        "Join fellow volunteers for a campus clean-up and sustainability initiative.",
+        "Wear comfortable outdoor clothing. Gloves and collection bags will be supplied.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Coding Night",
+        "CodeCraft",
+        "Meetup",
+        "2027-01-23",
+        "4:00 PM",
+        "Computer Lab 2",
+        "Share ideas, solve coding challenges, and learn from other student developers.",
+        "Open to all departments. Bring a project or join a practice pair.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Creative Showcase",
+        "Creative Canvas",
+        "Exhibition",
+        "2027-01-30",
+        "12:00 PM",
+        "Student Centre",
+        "Discover original student artwork, photography, illustrations, and design projects.",
+        "Exhibitors must set up displays by 11:15 AM.",
+        "",
+        "images/campus-hero.jpg",
+        "upcoming"
+      ]
     ];
 
     for (const e of events) {
-      await run("INSERT INTO events(title,club,category,date,time,location,description,rules,link,image) VALUES(?,?,?,?,?,?,?,?,?,?)", e);
+      await run(
+        "INSERT INTO events(title, club, category, date, time, location, description, rules, link, image, status) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        e
+      );
     }
   }
 }
 
-module.exports = { db, run, all, get, initializeDatabase };
+async function createAdminUser({ username, email = null, password, role = "admin" }) {
+  const cleanUsername = typeof username === "string" ? username.trim() : "";
+  const cleanEmail = typeof email === "string" && email.trim()
+    ? email.trim().toLowerCase()
+    : null;
+
+  if (!cleanUsername || cleanUsername.length < 3) {
+    throw new Error("Username must be at least 3 characters");
+  }
+  if (!["admin", "viewer"].includes(role)) {
+    throw new Error("Role must be 'admin' or 'viewer'");
+  }
+
+  const passwordHash = await hashPassword(password);
+  const result = await run(
+    "INSERT INTO admin_users(username, email, password_hash, role) VALUES(?, ?, ?, ?)",
+    [cleanUsername, cleanEmail, passwordHash, role]
+  );
+
+  return get(
+    "SELECT id, username, email, role, created_at FROM admin_users WHERE id = ?",
+    [result.id]
+  );
+}
+
+async function bootstrapEnvAdminIfConfigured() {
+  const envUser = typeof process.env.ADMIN_USERNAME === "string"
+    ? process.env.ADMIN_USERNAME.trim()
+    : "";
+  const envPassword = typeof process.env.ADMIN_PASSWORD === "string"
+    ? process.env.ADMIN_PASSWORD
+    : "";
+  const envEmail = typeof process.env.ADMIN_EMAIL === "string"
+    ? process.env.ADMIN_EMAIL.trim()
+    : null;
+
+  if (!envUser || !envPassword) {
+    return;
+  }
+
+  const countRow = await get("SELECT COUNT(*) AS count FROM admin_users");
+  if (countRow.count === 0) {
+    await createAdminUser({
+      username: envUser,
+      email: envEmail,
+      password: envPassword,
+      role: "admin"
+    });
+  }
+}
+
+async function initializeDatabase(options = {}) {
+  const targetPath = resolveDbPath(options.dbPath);
+  await openDatabaseAt(targetPath);
+
+  await run("PRAGMA foreign_keys = ON");
+  await run("PRAGMA busy_timeout = 5000");
+
+  await runMigrations();
+
+  if (!options.skipSeed) {
+    await seedInitialData();
+  }
+
+  await bootstrapEnvAdminIfConfigured();
+}
+
+module.exports = {
+  get db() {
+    return getDb();
+  },
+  getDbPath: () => activeDbPath || resolveDbPath(),
+  run,
+  all,
+  get,
+  withTransaction,
+  initializeDatabase,
+  closeDatabase,
+  createAdminUser
+};
