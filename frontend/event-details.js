@@ -334,15 +334,16 @@ async function renderEventDetailsPage() {
 
                                         <div class="registration-field">
                                             <label for="student-id">
-                                                Student ID (Optional)
+                                                Student ID
                                             </label>
 
                                             <input
                                                 type="text"
                                                 id="student-id"
                                                 name="student_id"
-                                                placeholder="e.g. 1BM23CS001"
+                                                placeholder="Enter your student ID (e.g. 1BM23CS001)"
                                                 maxlength="50"
+                                                required
                                             >
                                         </div>
 
@@ -428,7 +429,7 @@ function setupRegistrationForm(eventId) {
         const studentIdInput = document.getElementById("student-id");
         const studentId = studentIdInput ? studentIdInput.value.trim() : "";
 
-        if (!studentName || !email) {
+        if (!studentName || !email || !studentId) {
             message.textContent = "Please fill in all fields.";
             message.style.color = "#ff8585";
             return;

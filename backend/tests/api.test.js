@@ -501,7 +501,7 @@ describe("CampusConnect Backend API", () => {
       cancelledEventId = cancelled.data.id;
     });
 
-    it("allows valid student registration (with and without student_id) and persists it", async () => {
+    it("allows valid student registration with student_id and persists it", async () => {
       const res1 = await api("/api/registrations", {
         method: "POST",
         body: {
@@ -513,23 +513,12 @@ describe("CampusConnect Backend API", () => {
       });
       assert.equal(res1.status, 201);
 
-      const res2 = await api("/api/registrations", {
-        method: "POST",
-        body: {
-          event_id: upcomingEventId,
-          student_name: "Bob Student",
-          email: "bob@college.edu"
-        }
-      });
-      assert.equal(res2.status, 201);
-
       const listRes = await api(`/api/registrations?event_id=${upcomingEventId}`, {
         token: adminToken
       });
       assert.equal(listRes.status, 200);
-      assert.equal(listRes.data.length, 2);
+      assert.equal(listRes.data.length, 1);
       assert.ok(listRes.data.some(r => r.email === "alice@college.edu" && r.student_id === "1BM23CS001"));
-      assert.ok(listRes.data.some(r => r.email === "bob@college.edu" && r.student_id === ""));
     });
 
     it("rejects duplicate registration with 409", async () => {
@@ -538,34 +527,75 @@ describe("CampusConnect Backend API", () => {
         body: {
           event_id: upcomingEventId,
           student_name: "Alice Again",
-          email: "alice@college.edu"
+          email: "alice@college.edu",
+          student_id: "1BM23CS001"
         }
       });
       assert.equal(dupRes.status, 409);
     });
 
-    it("rejects missing student name, invalid email, invalid event ID, non-existent event, and invalid student ID", async () => {
+    it("rejects missing student name, missing student_id, invalid email, invalid event ID, non-existent event, and invalid student ID", async () => {
       const missingName = await api("/api/registrations", {
         method: "POST",
-        body: { event_id: upcomingEventId, email: "noname@college.edu" }
+        body: {
+          event_id: upcomingEventId,
+          email: "noname@college.edu",
+          student_id: "1BM23CS002"
+        }
       });
       assert.equal(missingName.status, 400);
 
+      const missingStudentId = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "No ID Student",
+          email: "noid@college.edu"
+        }
+      });
+      assert.equal(missingStudentId.status, 400);
+
+      const emptyStudentId = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Blank ID Student",
+          email: "blankid@college.edu",
+          student_id: "   "
+        }
+      });
+      assert.equal(emptyStudentId.status, 400);
+
       const badEmail = await api("/api/registrations", {
         method: "POST",
-        body: { event_id: upcomingEventId, student_name: "Test", email: "not-an-email" }
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Test",
+          email: "not-an-email",
+          student_id: "1BM23CS003"
+        }
       });
       assert.equal(badEmail.status, 400);
 
       const badEventId = await api("/api/registrations", {
         method: "POST",
-        body: { event_id: "abc", student_name: "Test", email: "ok@college.edu" }
+        body: {
+          event_id: "abc",
+          student_name: "Test",
+          email: "ok@college.edu",
+          student_id: "1BM23CS004"
+        }
       });
       assert.equal(badEventId.status, 400);
 
       const missingEvent = await api("/api/registrations", {
         method: "POST",
-        body: { event_id: 999999, student_name: "Test", email: "ok@college.edu" }
+        body: {
+          event_id: 999999,
+          student_name: "Test",
+          email: "ok@college.edu",
+          student_id: "1BM23CS005"
+        }
       });
       assert.equal(missingEvent.status, 404);
 
@@ -598,7 +628,8 @@ describe("CampusConnect Backend API", () => {
         body: {
           event_id: pastEventId,
           student_name: "Late Student",
-          email: "late@college.edu"
+          email: "late@college.edu",
+          student_id: "1BM23CS006"
         }
       });
       assert.equal(pastRes.status, 400);
@@ -608,7 +639,8 @@ describe("CampusConnect Backend API", () => {
         body: {
           event_id: cancelledEventId,
           student_name: "Unlucky Student",
-          email: "cancel@college.edu"
+          email: "cancel@college.edu",
+          student_id: "1BM23CS007"
         }
       });
       assert.equal(cancelledRes.status, 400);

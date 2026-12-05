@@ -20,16 +20,16 @@ router.post("/", async (req, res, next) => {
       event_id,
       student_name,
       email,
-      student_id = ""
+      student_id
     } = req.body;
 
     const eventId = parsePositiveIntId(event_id);
     if (
       !eventId ||
-      ![student_name, email].every(v => typeof v === "string" && v.trim())
+      ![student_name, email, student_id].every(v => typeof v === "string" && v.trim())
     ) {
       return res.status(400).json({
-        error: "Valid event_id, student_name and email are required"
+        error: "Valid event_id, student_name, email and student_id are required"
       });
     }
 
@@ -39,8 +39,7 @@ router.post("/", async (req, res, next) => {
       });
     }
 
-    const cleanStudentId = student_id === null || student_id === undefined ? "" : student_id;
-    if (!isValidStudentId(cleanStudentId)) {
+    if (!isValidStudentId(student_id)) {
       return res.status(400).json({
         error: "student_id must be a valid string of 50 characters or fewer"
       });
@@ -92,7 +91,7 @@ router.post("/", async (req, res, next) => {
         eventId,
         student_name.trim(),
         trimmedEmail.toLowerCase(),
-        cleanStudentId.trim()
+        student_id.trim()
       ]
     );
 

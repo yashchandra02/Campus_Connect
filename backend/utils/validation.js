@@ -103,8 +103,7 @@ function getTodayDateString() {
 function isValidStudentId(studentId) {
   if (typeof studentId !== "string") return false;
   const trimmed = studentId.trim();
-  if (!trimmed) return true;
-  if (trimmed.length > 50) return false;
+  if (!trimmed || trimmed.length > 50) return false;
   return /^[A-Za-z0-9._\-\/\s]+$/.test(trimmed);
 }
 
