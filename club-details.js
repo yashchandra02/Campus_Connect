@@ -120,15 +120,25 @@ function renderClubDetails(club) {
 function renderClubEvents(events, club) {
     const clubEventsContainer = document.getElementById("club-events");
 
-    const clubEvents = events.filter(event =>
-        String(event.club || "").toLowerCase() ===
-        String(club.name || "").toLowerCase()
-    );
+    const clubEvents = events
+        .filter(event =>
+            String(event.club || "").toLowerCase() ===
+            String(club.name || "").toLowerCase()
+        )
+        .sort((a, b) => {
+            const dateA = new Date(a.date + "T00:00:00");
+            const dateB = new Date(b.date + "T00:00:00");
+
+            if (Number.isNaN(dateA.getTime())) return 1;
+            if (Number.isNaN(dateB.getTime())) return -1;
+
+            return dateA - dateB;
+        });
 
     if (clubEvents.length === 0) {
         showMessage(
             clubEventsContainer,
-            "No events are currently listed for this club."
+            "No events are currently listed for this club. Please check back later."
         );
         return;
     }

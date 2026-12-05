@@ -34,6 +34,41 @@ function formatEventDate(dateString) {
     });
 }
 
+function isPastEvent(dateString) {
+    if (!dateString) return false;
+
+    const eventDate = new Date(dateString + "T00:00:00");
+    const today = new Date();
+
+    if (Number.isNaN(eventDate.getTime())) return false;
+
+    today.setHours(0, 0, 0, 0);
+
+    return eventDate < today;
+}
+
+function isCancelledEvent(eventData) {
+    const status = String(eventData.status || "").toLowerCase();
+
+    return status === "cancelled" || status === "canceled";
+}
+
+function getSafeEventLink(link) {
+    if (!link) return "";
+
+    try {
+        const url = new URL(link, window.location.href);
+
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+            return "";
+        }
+
+        return url.href;
+    } catch {
+        return "";
+    }
+}
+
 /* ---------- FETCH DATA FROM BACKEND ---------- */
 
 async function fetchEventData(eventId) {
@@ -88,6 +123,20 @@ async function renderEventDetailsPage() {
 
         const clubId = organisingClub ? organisingClub.id : "";
 
+        const pastEvent = isPastEvent(selectedEvent.date);
+        const cancelledEvent = isCancelledEvent(selectedEvent);
+        const registrationClosed = pastEvent || cancelledEvent;
+
+        const eventLink = getSafeEventLink(selectedEvent.link);
+
+        let registrationStatus = "";
+
+        if (cancelledEvent) {
+            registrationStatus = "This event has been cancelled. Registration is unavailable.";
+        } else if (pastEvent) {
+            registrationStatus = "This event has already taken place. Registration is closed.";
+        }
+
         container.innerHTML = `
             <article class="event-details-card">
                 <div class="event-details-banner">
@@ -138,6 +187,34 @@ async function renderEventDetailsPage() {
                         </div>
                     </div>
 
+                    ${
+                        selectedEvent.rules
+                            ? `
+                                <section class="event-rules-section">
+                                    <h2>Event Rules</h2>
+                                    <p>${escapeHTML(selectedEvent.rules)}</p>
+                                </section>
+                            `
+                            : ""
+                    }
+
+                    ${
+                        eventLink
+                            ? `
+                                <div class="event-details-actions">
+                                    <a
+                                        class="event-details-button"
+                                        href="${escapeHTML(eventLink)}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Visit Event Link
+                                    </a>
+                                </div>
+                            `
+                            : ""
+                    }
+
                     <div class="event-details-actions">
                         ${
                             clubId
@@ -165,59 +242,71 @@ async function renderEventDetailsPage() {
                     <div class="event-registration-section">
                         <h2>Register for this Event</h2>
 
-                        <p>
-                            Enter your details below to reserve your place.
-                        </p>
+                        ${
+                            registrationClosed
+                                ? `
+                                    <p role="status">
+                                        ${escapeHTML(registrationStatus)}
+                                    </p>
+                                `
+                                : `
+                                    <p>
+                                        Enter your details below to reserve your place.
+                                    </p>
 
-                        <form id="event-registration-form">
-                            <div class="registration-field">
-                                <label for="student-name">Full Name</label>
-                                <input
-                                    type="text"
-                                    id="student-name"
-                                    name="student_name"
-                                    placeholder="Enter your full name"
-                                    maxlength="100"
-                                    required
-                                >
-                            </div>
+                                    <form id="event-registration-form">
+                                        <div class="registration-field">
+                                            <label for="student-name">Full Name</label>
+                                            <input
+                                                type="text"
+                                                id="student-name"
+                                                name="student_name"
+                                                placeholder="Enter your full name"
+                                                maxlength="100"
+                                                required
+                                            >
+                                        </div>
 
-                            <div class="registration-field">
-                                <label for="student-email">Email Address</label>
-                                <input
-                                    type="email"
-                                    id="student-email"
-                                    name="email"
-                                    placeholder="Enter your email address"
-                                    maxlength="254"
-                                    required
-                                >
-                            </div>
+                                        <div class="registration-field">
+                                            <label for="student-email">Email Address</label>
+                                            <input
+                                                type="email"
+                                                id="student-email"
+                                                name="email"
+                                                placeholder="Enter your email address"
+                                                maxlength="254"
+                                                required
+                                            >
+                                        </div>
 
-                            <button
-                                type="submit"
-                                class="event-details-button"
-                                id="registration-submit"
-                            >
-                                Register for Event
-                            </button>
+                                        <button
+                                            type="submit"
+                                            class="event-details-button"
+                                            id="registration-submit"
+                                        >
+                                            Register for Event
+                                        </button>
 
-                            <p
-                                id="registration-message"
-                                role="status"
-                                aria-live="polite"
-                            ></p>
-                        </form>
+                                        <p
+                                            id="registration-message"
+                                            role="status"
+                                            aria-live="polite"
+                                        ></p>
+                                    </form>
 
-                        <p class="event-registration-note">
-                            Your registration details will be stored for this event.
-                        </p>
+                                    <p class="event-registration-note">
+                                        Your registration details will be stored for this event.
+                                    </p>
+                                `
+                        }
                     </div>
                 </div>
             </article>
         `;
 
-        setupRegistrationForm(eventId);
+        if (!registrationClosed) {
+            setupRegistrationForm(eventId);
+        }
 
         console.log("Event details loaded from backend:", selectedEvent);
 
