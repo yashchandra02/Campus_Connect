@@ -10,8 +10,20 @@ const { initializeDatabase } = require("./database");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+const allowedOrigins = (
+  process.env.CLIENT_ORIGIN || "http://localhost:5500"
+)
+  .split(",")
+  .map(origin => origin.trim());
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(",") : true
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
+  }
 }));
 app.use(express.json({ limit: "1mb" }));
 

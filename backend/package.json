@@ -5,9 +5,10 @@
   "description": "Backend API for Campus Connect clubs and events website",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
+  "start": "node server.js",
+  "dev": "node --watch server.js",
+  "test": "node --test"
+},
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
