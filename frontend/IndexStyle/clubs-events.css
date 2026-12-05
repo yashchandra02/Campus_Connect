@@ -1,13 +1,15 @@
-
 /* ========================================
    CAMPUSCONNECT — CLUBS & EVENTS
-   Visual polish update
-======================================== */
+   Modern Aurora Gradient Theme
+   ======================================== */
 
 /* ---------- CLUBS SECTION ---------- */
 
 .clubs-section {
-    background: var(--bg);
+    background:
+        radial-gradient(ellipse 55% 40% at 92% 15%, rgba(236, 72, 153, 0.14), transparent 60%),
+        radial-gradient(ellipse 50% 40% at 8% 85%, rgba(56, 189, 248, 0.12), transparent 60%),
+        linear-gradient(180deg, #080911 0%, #0d0f20 100%);
     padding-block: 100px 110px;
 }
 
@@ -23,7 +25,7 @@
 }
 
 .clubs-intro .eyebrow {
-    color: var(--accent);
+    color: var(--accent-cyan);
 }
 
 .clubs-intro h2,
@@ -57,7 +59,10 @@
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--border);
-    background: var(--surface);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(24, 27, 48, 0.88), rgba(13, 15, 29, 0.94));
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 30px rgba(4, 5, 12, 0.45);
     transition:
         transform 0.25s ease,
         border-color 0.25s ease,
@@ -65,9 +70,11 @@
 }
 
 .club-card:hover {
-    transform: translateY(-4px);
-    border-color: #8c805b;
-    box-shadow: 0 12px 28px rgb(0 0 0 / 14%);
+    transform: translateY(-5px);
+    border-color: var(--border-glow);
+    box-shadow:
+        0 18px 40px rgba(4, 5, 12, 0.6),
+        0 0 28px rgba(139, 92, 246, 0.25);
 }
 
 .club-image-wrap {
@@ -87,7 +94,7 @@
 }
 
 .club-card:hover .club-image {
-    transform: scale(1.045);
+    transform: scale(1.05);
 }
 
 .club-number {
@@ -95,14 +102,15 @@
     top: 13px;
     left: 14px;
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     place-items: center;
-    border: 1px solid rgb(255 255 255 / 40%);
+    border: 1px solid rgba(196, 181, 253, 0.5);
     border-radius: 50%;
-    background: rgb(16 18 15 / 68%);
+    background: linear-gradient(135deg, rgba(124, 58, 237, 0.72), rgba(219, 39, 119, 0.65));
     color: #fff;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
+    font-weight: 700;
     backdrop-filter: blur(8px);
 }
 
@@ -117,8 +125,12 @@
     display: inline-block;
     align-self: flex-start;
     margin-bottom: 9px;
-    color: var(--accent);
-    font-size: 0.65rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(167, 139, 250, 0.14);
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    color: #ddd6fe;
+    font-size: 0.64rem;
     font-weight: 700;
     letter-spacing: 1.4px;
     text-transform: uppercase;
@@ -129,13 +141,14 @@
     font-size: 1.35rem;
     line-height: 1.3;
     letter-spacing: -0.3px;
+    color: var(--text);
 }
 
 .club-card p {
     min-height: 48px;
     margin-bottom: 4px;
     color: var(--muted);
-    font-size: 0.79rem;
+    font-size: 0.81rem;
     line-height: 1.8;
 }
 
@@ -156,19 +169,19 @@
     gap: 7px;
     margin-top: 0;
     color: var(--text);
-    font-size: 0.75rem;
+    font-size: 0.76rem;
     font-weight: 700;
     line-height: 1.5;
     text-decoration: none;
 }
 
 .club-card-link span {
-    color: var(--accent);
+    color: var(--accent-cyan);
     transition: transform 0.2s ease;
 }
 
 .club-card-link:hover {
-    color: var(--accent);
+    color: #f472b6;
 }
 
 .club-card-link:hover span {
@@ -177,7 +190,7 @@
 
 .club-card-link:focus-visible,
 .event-card-link:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-cyan);
     outline-offset: 4px;
     border-radius: 2px;
 }
@@ -187,8 +200,12 @@
 
 .events-section {
     padding-block: 105px 115px;
-    background: var(--paper);
-    color: var(--dark-text);
+    border-top: 1px solid var(--border);
+    background:
+        radial-gradient(ellipse 60% 45% at 15% 15%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 85% 80%, rgba(168, 85, 247, 0.18), transparent 60%),
+        linear-gradient(155deg, #0d1022 0%, #141731 55%, #0c0e1c 100%);
+    color: var(--text);
 }
 
 .events-layout {
@@ -203,7 +220,7 @@
 }
 
 .events-intro .eyebrow {
-    color: #80703f;
+    color: var(--accent-pink);
 }
 
 .events-intro h2 {
@@ -213,7 +230,7 @@
 .events-intro > p:not(.eyebrow) {
     max-width: 300px;
     margin-bottom: 28px;
-    color: var(--dark-muted);
+    color: var(--muted);
     font-size: 0.9rem;
     line-height: 1.9;
 }
@@ -238,15 +255,17 @@
     min-width: 0;
     min-height: 44px;
     align-items: center;
-    border: 1px solid var(--paper-border);
-    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(18, 21, 38, 0.85);
+    backdrop-filter: blur(10px);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .search-field:focus-within,
 .filter-field:focus-within {
-    border-color: #9b8447;
-    box-shadow: 0 0 0 3px rgb(155 132 71 / 12%);
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
 .search-field {
@@ -256,7 +275,7 @@
 
 .search-icon {
     flex-shrink: 0;
-    color: #7b786d;
+    color: var(--accent-cyan);
     font-size: 1.35rem;
     line-height: 1;
 }
@@ -268,24 +287,29 @@
     border: 0;
     outline: none;
     background: transparent;
-    color: var(--dark-text);
-    font-size: 0.76rem;
+    color: var(--text);
+    font-size: 0.78rem;
 }
 
 .search-field input::placeholder {
-    color: #858176;
+    color: #8b95b2;
 }
 
 .filter-field select {
     width: 100%;
     min-height: 42px;
-    padding: 0 27px 0 10px;
+    padding: 0 27px 0 12px;
     border: 0;
     outline: none;
     background: transparent;
-    color: var(--dark-text);
-    font-size: 0.73rem;
+    color: var(--text);
+    font-size: 0.76rem;
     cursor: pointer;
+}
+
+.filter-field select option {
+    background: #141728;
+    color: #f8fafc;
 }
 
 .clear-filters {
@@ -294,8 +318,8 @@
     padding: 3px 0;
     border: 0;
     background: transparent;
-    color: #686456;
-    font-size: 0.72rem;
+    color: var(--muted);
+    font-size: 0.74rem;
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
@@ -303,7 +327,7 @@
 }
 
 .clear-filters:hover {
-    color: #171811;
+    color: var(--accent-cyan);
 }
 
 /* Event list heading */
@@ -315,19 +339,19 @@
     gap: 16px;
     margin-bottom: 16px;
     padding-bottom: 13px;
-    border-bottom: 1px solid var(--paper-border);
+    border-bottom: 1px solid var(--border);
 }
 
 #event-count {
-    color: var(--dark-muted);
-    font-size: 0.75rem;
+    color: var(--muted);
+    font-size: 0.76rem;
 }
 
 .events-label {
-    color: #817c6e;
+    color: #94a3b8;
     font-size: 0.63rem;
     font-weight: 700;
-    letter-spacing: 1.3px;
+    letter-spacing: 1.4px;
 }
 
 /* Event grid */
@@ -344,8 +368,11 @@
     min-width: 0;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--paper-border);
-    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(25, 29, 52, 0.88), rgba(14, 16, 30, 0.94));
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 30px rgba(4, 5, 12, 0.42);
     transition:
         transform 0.25s ease,
         border-color 0.25s ease,
@@ -353,22 +380,24 @@
 }
 
 .event-card:hover {
-    transform: translateY(-4px);
-    border-color: #c9b989;
-    box-shadow: 0 12px 28px rgb(35 30 20 / 9%);
+    transform: translateY(-5px);
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow:
+        0 18px 40px rgba(4, 5, 12, 0.6),
+        0 0 28px rgba(56, 189, 248, 0.2);
 }
 
 .event-banner {
     position: relative;
     display: flex;
-    min-height: 125px;
+    min-height: 135px;
     flex-shrink: 0;
     align-items: flex-end;
     justify-content: space-between;
     gap: 12px;
     padding: 16px;
     overflow: hidden;
-    background: #343b30;
+    background: #1a1e35;
     color: #fff;
 }
 
@@ -382,7 +411,7 @@
 }
 
 .event-card:hover .event-banner img {
-    transform: scale(1.035);
+    transform: scale(1.045);
 }
 
 .event-banner::after {
@@ -390,8 +419,8 @@
     inset: 0;
     background: linear-gradient(
         180deg,
-        rgb(0 0 0 / 8%),
-        rgb(0 0 0 / 68%)
+        rgba(8, 9, 17, 0.12),
+        rgba(14, 16, 36, 0.82)
     );
     content: "";
     pointer-events: none;
@@ -404,7 +433,12 @@
 }
 
 .event-type {
-    font-size: 0.66rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(167, 139, 250, 0.4);
+    backdrop-filter: blur(8px);
+    font-size: 0.64rem;
     font-weight: 700;
     letter-spacing: 1.2px;
     text-transform: uppercase;
@@ -412,13 +446,15 @@
 
 .event-date-badge {
     display: flex;
-    min-width: 49px;
+    min-width: 50px;
     flex-direction: column;
     align-items: center;
-    padding: 7px 9px;
-    background: var(--accent);
-    color: var(--dark-text);
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--grad-primary);
+    color: #ffffff;
     line-height: 1.2;
+    box-shadow: 0 6px 18px rgba(124, 58, 237, 0.4);
 }
 
 .event-date-badge strong {
@@ -441,16 +477,17 @@
 
 .event-details h3 {
     margin-bottom: 9px;
-    font-size: 1.16rem;
+    font-size: 1.2rem;
     line-height: 1.35;
     letter-spacing: -0.2px;
+    color: var(--text);
 }
 
 .event-description {
     min-height: 44px;
     margin-bottom: 15px;
-    color: var(--dark-muted);
-    font-size: 0.76rem;
+    color: var(--muted);
+    font-size: 0.79rem;
     line-height: 1.75;
 }
 
@@ -460,9 +497,9 @@
     gap: 8px 13px;
     margin-top: auto;
     padding-top: 13px;
-    border-top: 1px solid #e9e3d8;
-    color: #686456;
-    font-size: 0.69rem;
+    border-top: 1px solid var(--border);
+    color: #94a3b8;
+    font-size: 0.7rem;
 }
 
 .event-meta span {
@@ -486,20 +523,20 @@
     align-items: center;
     gap: 6px;
     margin-top: 0;
-    color: #29291f;
-    font-size: 0.73rem;
+    color: var(--text);
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.5;
     text-decoration: none;
 }
 
 .event-card-link span {
-    color: #96711b;
+    color: var(--accent-pink);
     transition: transform 0.2s ease;
 }
 
 .event-card-link:hover {
-    color: #96711b;
+    color: var(--accent-cyan);
 }
 
 .event-card-link:hover span {
@@ -511,14 +548,16 @@
 .event-empty {
     grid-column: 1 / -1;
     padding: 45px 20px;
-    border: 1px dashed #c9c1b3;
-    color: var(--dark-muted);
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: rgba(18, 21, 38, 0.5);
+    color: var(--muted);
     text-align: center;
 }
 
 .event-empty h3 {
     margin-bottom: 8px;
-    color: var(--dark-text);
+    color: var(--text);
     font-size: 1.5rem;
 }
 
