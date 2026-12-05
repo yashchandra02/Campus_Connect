@@ -248,6 +248,141 @@ const MIGRATIONS = [
         );
       }
     }
+  },
+  {
+    id: "006_add_bmsce_clubs_and_events",
+    up: async () => {
+      const bmsceClubs = [
+        [
+          "BMSCE IEEE",
+          "ENGINEERING & TECH",
+          "Official IEEE Student Branch at BMSCE hosting hardware workshops, IoT labs, and PhaseShift technical tracks.",
+          "images/club-bmsce-ieee.jpg"
+        ],
+        [
+          "Protocol BMSCE",
+          "COMPUTER SCIENCE",
+          "The CSE department technical society at BMSCE driving hackathons, open-source sprints, and developer talks.",
+          "images/event-coding-night.jpg"
+        ],
+        [
+          "BMSCE ACM",
+          "COMPUTING & AI",
+          "Student chapter exploring algorithms, competitive programming, and applied machine learning at BMSCE.",
+          "images/event-buildathon.jpg"
+        ],
+        [
+          "BMSCE Robotics Club",
+          "ROBOTICS & HARDWARE",
+          "Hands-on autonomous bots, embedded systems, and inter-collegiate robotics competitions built on campus.",
+          "images/club-codecraft.jpg"
+        ]
+      ];
+
+      for (const [name, category, description, image] of bmsceClubs) {
+        const existing = await get("SELECT id FROM clubs WHERE LOWER(name) = LOWER(?)", [name]);
+        if (!existing) {
+          await run(
+            "INSERT INTO clubs(name, category, description, image) VALUES(?, ?, ?, ?)",
+            [name, category, description, image]
+          );
+        }
+      }
+
+      const bmsceEvents = [
+        [
+          "BMSCE Utsav Tech Pre-Hack",
+          "Protocol BMSCE",
+          "Hackathon",
+          "2026-12-27",
+          "9:30 AM",
+          "Platinum Jubilee Auditorium",
+          "24-hour student build sprint tackling campus and civic tech problem statements ahead of Utsav.",
+          "Teams of 2-4 BMSCE students. Bring college ID and laptops.",
+          "",
+          "images/event-buildathon.jpg",
+          "upcoming"
+        ],
+        [
+          "IEEE Embedded & IoT Bootcamp",
+          "BMSCE IEEE",
+          "Workshop",
+          "2027-01-05",
+          "2:00 PM",
+          "ECE Innovation Lab",
+          "Hands-on microcontroller interfacing, sensor telemetry, and real-time firmware debugging session.",
+          "Hardware kits provided at the lab bench. Basic C programming recommended.",
+          "",
+          "images/club-bmsce-ieee.jpg",
+          "upcoming"
+        ],
+        [
+          "ACM Winter AlgoArena",
+          "BMSCE ACM",
+          "Competition",
+          "2027-01-12",
+          "10:30 AM",
+          "CSE Seminar Hall",
+          "Timed algorithmic problem-solving contest across data structures, graphs, and dynamic programming.",
+          "Individual participation. College ID required for entry.",
+          "",
+          "images/event-coding-night.jpg",
+          "upcoming"
+        ],
+        [
+          "Autonomous Bot Derby",
+          "BMSCE Robotics Club",
+          "Showcase",
+          "2027-01-19",
+          "3:00 PM",
+          "BMSCE Main Quad",
+          "Live line-follower, obstacle-avoidance, and rover navigation trials built by student engineering teams.",
+          "Safety check and battery inspection at 2:15 PM.",
+          "",
+          "images/club-codecraft.jpg",
+          "upcoming"
+        ],
+        [
+          "PhaseShift Tech Colloquium",
+          "BMSCE IEEE",
+          "Seminar",
+          "2027-01-26",
+          "11:00 AM",
+          "Melinda Hall",
+          "Alumni engineers and industry speakers share insights on cloud systems, AI safety, and semiconductor design.",
+          "Open to all BMSCE branches. Seats allocated first-come, first-served.",
+          "",
+          "images/bmsce-hero.jpg",
+          "upcoming"
+        ],
+        [
+          "Open Source Contribution Sprint",
+          "Protocol BMSCE",
+          "Meetup",
+          "2027-02-02",
+          "4:00 PM",
+          "CSE Lab 3",
+          "Guided Git workflow workshop helping first- and second-year students ship their first pull requests.",
+          "Create a GitHub account before attending and bring your laptop.",
+          "",
+          "images/event-design-world.jpg",
+          "upcoming"
+        ]
+      ];
+
+      for (const e of bmsceEvents) {
+        const existing = await get(
+          "SELECT id FROM events WHERE LOWER(title) = LOWER(?) AND date = ?",
+          [e[0], e[3]]
+        );
+        if (!existing) {
+          await run(
+            "INSERT INTO events(title, club, category, date, time, location, description, rules, link, image, status) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            e
+          );
+        }
+      }
+    }
   }
 ];
 
@@ -300,6 +435,30 @@ async function seedInitialData() {
         "SOCIAL IMPACT",
         "Make a difference through volunteering, community projects, and campus initiatives.",
         "images/club-impact-collective.jpg"
+      ],
+      [
+        "BMSCE IEEE",
+        "ENGINEERING & TECH",
+        "Official IEEE Student Branch at BMSCE hosting hardware workshops, IoT labs, and PhaseShift technical tracks.",
+        "images/club-bmsce-ieee.jpg"
+      ],
+      [
+        "Protocol BMSCE",
+        "COMPUTER SCIENCE",
+        "The CSE department technical society at BMSCE driving hackathons, open-source sprints, and developer talks.",
+        "images/event-coding-night.jpg"
+      ],
+      [
+        "BMSCE ACM",
+        "COMPUTING & AI",
+        "Student chapter exploring algorithms, competitive programming, and applied machine learning at BMSCE.",
+        "images/event-buildathon.jpg"
+      ],
+      [
+        "BMSCE Robotics Club",
+        "ROBOTICS & HARDWARE",
+        "Hands-on autonomous bots, embedded systems, and inter-collegiate robotics competitions built on campus.",
+        "images/club-codecraft.jpg"
       ]
     ];
 
@@ -391,6 +550,84 @@ async function seedInitialData() {
         "Exhibitors must set up displays by 11:15 AM.",
         "",
         "images/event-creative-showcase.jpg",
+        "upcoming"
+      ],
+      [
+        "BMSCE Utsav Tech Pre-Hack",
+        "Protocol BMSCE",
+        "Hackathon",
+        "2026-12-27",
+        "9:30 AM",
+        "Platinum Jubilee Auditorium",
+        "24-hour student build sprint tackling campus and civic tech problem statements ahead of Utsav.",
+        "Teams of 2-4 BMSCE students. Bring college ID and laptops.",
+        "",
+        "images/event-buildathon.jpg",
+        "upcoming"
+      ],
+      [
+        "IEEE Embedded & IoT Bootcamp",
+        "BMSCE IEEE",
+        "Workshop",
+        "2027-01-05",
+        "2:00 PM",
+        "ECE Innovation Lab",
+        "Hands-on microcontroller interfacing, sensor telemetry, and real-time firmware debugging session.",
+        "Hardware kits provided at the lab bench. Basic C programming recommended.",
+        "",
+        "images/club-bmsce-ieee.jpg",
+        "upcoming"
+      ],
+      [
+        "ACM Winter AlgoArena",
+        "BMSCE ACM",
+        "Competition",
+        "2027-01-12",
+        "10:30 AM",
+        "CSE Seminar Hall",
+        "Timed algorithmic problem-solving contest across data structures, graphs, and dynamic programming.",
+        "Individual participation. College ID required for entry.",
+        "",
+        "images/event-coding-night.jpg",
+        "upcoming"
+      ],
+      [
+        "Autonomous Bot Derby",
+        "BMSCE Robotics Club",
+        "Showcase",
+        "2027-01-19",
+        "3:00 PM",
+        "BMSCE Main Quad",
+        "Live line-follower, obstacle-avoidance, and rover navigation trials built by student engineering teams.",
+        "Safety check and battery inspection at 2:15 PM.",
+        "",
+        "images/club-codecraft.jpg",
+        "upcoming"
+      ],
+      [
+        "PhaseShift Tech Colloquium",
+        "BMSCE IEEE",
+        "Seminar",
+        "2027-01-26",
+        "11:00 AM",
+        "Melinda Hall",
+        "Alumni engineers and industry speakers share insights on cloud systems, AI safety, and semiconductor design.",
+        "Open to all BMSCE branches. Seats allocated first-come, first-served.",
+        "",
+        "images/bmsce-hero.jpg",
+        "upcoming"
+      ],
+      [
+        "Open Source Contribution Sprint",
+        "Protocol BMSCE",
+        "Meetup",
+        "2027-02-02",
+        "4:00 PM",
+        "CSE Lab 3",
+        "Guided Git workflow workshop helping first- and second-year students ship their first pull requests.",
+        "Create a GitHub account before attending and bring your laptop.",
+        "",
+        "images/event-design-world.jpg",
         "upcoming"
       ]
     ];

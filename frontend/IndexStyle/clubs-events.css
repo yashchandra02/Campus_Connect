@@ -121,10 +121,16 @@
     padding: 21px 20px 20px;
 }
 
+.club-card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+}
+
 .club-category {
     display: inline-block;
-    align-self: flex-start;
-    margin-bottom: 9px;
     padding: 3px 10px;
     border-radius: 999px;
     background: rgba(167, 139, 250, 0.14);
@@ -134,6 +140,18 @@
     font-weight: 700;
     letter-spacing: 1.4px;
     text-transform: uppercase;
+}
+
+.club-event-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #7dd3fc;
+    font-size: 0.64rem;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .club-card h3 {
@@ -243,7 +261,7 @@
 
 .event-tools {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1.35fr) auto auto auto;
     gap: 10px;
     align-items: center;
     margin-bottom: 23px;
@@ -580,11 +598,15 @@
     }
 
     .event-tools {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .search-field {
+        grid-column: 1 / -1;
     }
 
     .filter-field:last-of-type {
-        grid-column: 2;
+        grid-column: 1 / -1;
     }
 }
 
@@ -643,7 +665,7 @@
     }
 
     .filter-field:last-of-type {
-        grid-column: auto;
+        grid-column: 1 / -1;
     }
 
     .events-toolbar {

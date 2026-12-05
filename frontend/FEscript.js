@@ -107,7 +107,12 @@ function renderClubs() {
         return;
     }
 
-    clubGrid.innerHTML = clubs.map((club, index) => `
+    clubGrid.innerHTML = clubs.map((club, index) => {
+        const clubEventCount = events.filter(
+            e => String(e.club || "").toLowerCase() === String(club.name || "").toLowerCase()
+        ).length;
+
+        return `
         <article class="club-card">
             <div class="club-image-wrap">
                 <img
@@ -122,9 +127,14 @@ function renderClubs() {
             </div>
 
             <div class="club-card-content">
-                <span class="club-category">
-                    ${escapeHTML(club.category)}
-                </span>
+                <div class="club-card-meta-row">
+                    <span class="club-category">
+                        ${escapeHTML(club.category)}
+                    </span>
+                    <span class="club-event-badge">
+                        ${clubEventCount} Event${clubEventCount === 1 ? "" : "s"}
+                    </span>
+                </div>
 
                 <h3>${escapeHTML(club.name)}</h3>
 
@@ -148,7 +158,8 @@ function renderClubs() {
                 </div>
             </div>
         </article>
-    `).join("");
+    `;
+    }).join("");
 
     const clubStat = document.getElementById("club-stat");
 
@@ -203,7 +214,7 @@ function renderEvents(eventsToRender = events) {
 
     if (eventCount) {
         eventCount.textContent =
-            `${eventsToRender.length} event${eventsToRender.length === 1 ? "" : "s"} found`;
+            `Showing ${eventsToRender.length} of ${events.length} event${events.length === 1 ? "" : "s"}`;
     }
 
     if (eventsToRender.length === 0) {
@@ -277,9 +288,34 @@ function renderEvents(eventsToRender = events) {
 
 /* ---------- SEARCH AND FILTERS ---------- */
 
+function populateCategoryFilter() {
+    const categoryFilter = document.getElementById("category-filter");
+    if (!categoryFilter) return;
+
+    categoryFilter.querySelectorAll("option:not([value='all'])").forEach(option => {
+        option.remove();
+    });
+
+    const categories = Array.from(
+        new Set(
+            events
+                .map(event => String(event.category || "").trim())
+                .filter(Boolean)
+        )
+    ).sort((a, b) => a.localeCompare(b));
+
+    categories.forEach(category => {
+        const option = document.createElement("option");
+        option.value = category;
+        option.textContent = category;
+        categoryFilter.appendChild(option);
+    });
+}
+
 function filterEvents() {
     const searchInput = document.getElementById("event-search");
     const clubFilter = document.getElementById("club-filter");
+    const categoryFilter = document.getElementById("category-filter");
     const dateFilter = document.getElementById("date-filter");
 
     const searchTerm = searchInput
@@ -287,6 +323,7 @@ function filterEvents() {
         : "";
 
     const selectedClub = clubFilter ? clubFilter.value : "all";
+    const selectedCategory = categoryFilter ? categoryFilter.value : "all";
     const selectedDate = dateFilter ? dateFilter.value : "all";
 
     const today = new Date();
@@ -307,13 +344,17 @@ function filterEvents() {
             selectedClub === "all" ||
             String(event.club || "").toLowerCase() === String(selectedClub).toLowerCase();
 
+        const matchesCategory =
+            selectedCategory === "all" ||
+            String(event.category || "").toLowerCase() === String(selectedCategory).toLowerCase();
+
         const eventDate = new Date(event.date + "T00:00:00");
 
         const matchesDate =
             selectedDate !== "upcoming" ||
             (!Number.isNaN(eventDate.getTime()) && eventDate >= today);
 
-        return matchesSearch && matchesClub && matchesDate;
+        return matchesSearch && matchesClub && matchesCategory && matchesDate;
     });
 
     renderEvents(filteredEvents);
@@ -322,6 +363,7 @@ function filterEvents() {
 function setupEventFilters() {
     const searchInput = document.getElementById("event-search");
     const clubFilter = document.getElementById("club-filter");
+    const categoryFilter = document.getElementById("category-filter");
     const dateFilter = document.getElementById("date-filter");
     const clearButton = document.getElementById("clear-filters");
     const filterForm = document.getElementById("event-filters");
@@ -334,6 +376,10 @@ function setupEventFilters() {
         clubFilter.addEventListener("change", filterEvents);
     }
 
+    if (categoryFilter) {
+        categoryFilter.addEventListener("change", filterEvents);
+    }
+
     if (dateFilter) {
         dateFilter.addEventListener("change", filterEvents);
     }
@@ -342,6 +388,7 @@ function setupEventFilters() {
         clearButton.addEventListener("click", () => {
             if (searchInput) searchInput.value = "";
             if (clubFilter) clubFilter.value = "all";
+            if (categoryFilter) categoryFilter.value = "all";
             if (dateFilter) dateFilter.value = "all";
 
             filterEvents();
@@ -399,15 +446,34 @@ function setupMobileNavigation() {
 function setupActiveNavigation() {
     const navLinks = document.querySelectorAll(".nav-link");
 
-    function updateActiveLink() {
-        const currentSection = window.location.hash || "#home";
-
+    function setActiveHref(targetHref) {
         navLinks.forEach(link => {
-            if (link.getAttribute("href") === currentSection) {
+            if (link.getAttribute("href") === targetHref) {
                 link.classList.add("active");
             } else {
                 link.classList.remove("active");
             }
+        });
+    }
+
+    function updateActiveLink() {
+        setActiveHref(window.location.hash || "#home");
+    }
+
+    if ("IntersectionObserver" in window) {
+        const sectionObserver = new IntersectionObserver(entries => {
+            const visible = entries
+                .filter(entry => entry.isIntersecting)
+                .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+
+            if (visible && visible.target.id) {
+                setActiveHref(`#${visible.target.id}`);
+            }
+        }, { rootMargin: "-25% 0px -55% 0px", threshold: [0.1, 0.35] });
+
+        ["home", "clubs", "events", "about"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) sectionObserver.observe(el);
         });
     }
 
@@ -426,6 +492,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!dataLoaded) return;
 
     renderClubs();
+    populateCategoryFilter();
     renderEvents();
     setupEventFilters();
 

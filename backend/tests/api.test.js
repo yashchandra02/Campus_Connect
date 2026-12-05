@@ -215,7 +215,7 @@ describe("CampusConnect Backend API", () => {
     it("GET /api/clubs lists seeded clubs without duplicates", async () => {
       const res = await api("/api/clubs");
       assert.equal(res.status, 200);
-      assert.equal(res.data.length, 4);
+      assert.equal(res.data.length, 8);
     });
 
     it("GET /api/clubs/:id returns club details and handles invalid/missing IDs", async () => {
