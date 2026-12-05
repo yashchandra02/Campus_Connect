@@ -13,18 +13,19 @@ CampusConnect is a full-stack college portal where students can discover campus 
 
 ```text
 CampusConnect/
-├── FEindex.html               # Student homepage
-├── FEscript.js                # Student homepage Fetch API integration & filters
-├── club-details.html          # Student club detail page
-├── club-details.js            # Club & associated events loader
-├── event-details.html         # Student event detail & registration page
-├── event-details.js           # Event details, validation & registration submission
-├── IndexStyle/                # Student portal stylesheets
-├── images/                    # Static image assets
-├── index.html                 # Admin portal (login & dashboard)
-├── script.js                  # Admin portal API integration
-├── style.css                  # Admin portal stylesheet
-├── config.js                  # Configurable frontend API_BASE_URL
+├── frontend/                  # Student & Admin static frontend
+│   ├── FEindex.html           # Student homepage
+│   ├── FEscript.js            # Student homepage Fetch API integration & filters
+│   ├── club-details.html      # Student club detail page
+│   ├── club-details.js        # Club & associated events loader
+│   ├── event-details.html     # Student event detail & registration page
+│   ├── event-details.js       # Event details, validation & registration submission
+│   ├── IndexStyle/            # Student portal stylesheets
+│   ├── images/                # Static image assets
+│   ├── index.html             # Admin portal (login & dashboard)
+│   ├── script.js              # Admin portal API integration
+│   ├── style.css              # Admin portal stylesheet
+│   └── config.js              # Configurable frontend API_BASE_URL
 ├── backend/                   # Canonical Express + SQLite backend
 │   ├── server.js              # Express app setup, CORS, security headers, error handling
 │   ├── database.js            # SQLite connection, migrations, seed data, admin helpers
@@ -109,7 +110,12 @@ Verify the server is running by opening `http://localhost:5000/api/health` (`{"s
 
 ### 5. Start the frontend
 
-Serve the repository root over HTTP (for example using VS Code Live Server on port `5500`, or `npx serve . -l 5500`):
+Serve the `frontend/` directory over HTTP (for example using VS Code Live Server on port `5500`, `npx serve frontend -l 5500`, or `python -m http.server 5500` inside `frontend/`):
+
+```powershell
+cd frontend
+python -m http.server 5500
+```
 
 - **Student Portal:** `http://localhost:5500/FEindex.html`
 - **Admin Portal:** `http://localhost:5500/index.html`
