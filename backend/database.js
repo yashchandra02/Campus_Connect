@@ -252,6 +252,13 @@ const MIGRATIONS = [
   {
     id: "006_add_bmsce_clubs_and_events",
     up: async () => {
+      // On a fresh database, seedInitialData() seeds all 8 clubs and 12 events.
+      // Only upgrade databases that already had pre-existing clubs.
+      const clubCount = await get("SELECT COUNT(*) AS count FROM clubs");
+      if (clubCount.count === 0) {
+        return;
+      }
+
       const bmsceClubs = [
         [
           "BMSCE IEEE",
