@@ -214,6 +214,40 @@ const MIGRATIONS = [
         );
       }
     }
+  },
+  {
+    id: "005_update_sample_images",
+    up: async () => {
+      const clubImages = [
+        ["CodeCraft", "images/club-codecraft.jpg"],
+        ["Creative Canvas", "images/club-creative-canvas.jpg"],
+        ["Echo Music Society", "images/club-echo-music.jpg"],
+        ["Impact Collective", "images/club-impact-collective.jpg"]
+      ];
+
+      for (const [name, img] of clubImages) {
+        await run(
+          "UPDATE clubs SET image = ? WHERE name = ? AND (image IS NULL OR TRIM(image) = '' OR image = 'images/campus-hero.jpg')",
+          [img, name]
+        );
+      }
+
+      const eventImages = [
+        ["Buildathon 2026", "images/event-buildathon.jpg"],
+        ["Design Your World", "images/event-design-world.jpg"],
+        ["Campus Open Mic", "images/event-open-mic.jpg"],
+        ["Green Campus Drive", "images/event-green-drive.jpg"],
+        ["Coding Night", "images/event-coding-night.jpg"],
+        ["Creative Showcase", "images/event-creative-showcase.jpg"]
+      ];
+
+      for (const [title, img] of eventImages) {
+        await run(
+          "UPDATE events SET image = ? WHERE title = ? AND (image IS NULL OR TRIM(image) = '' OR image = 'images/campus-hero.jpg')",
+          [img, title]
+        );
+      }
+    }
   }
 ];
 
@@ -247,25 +281,25 @@ async function seedInitialData() {
         "CodeCraft",
         "TECHNOLOGY",
         "Build projects, explore new technologies, and grow your coding skills together.",
-        "images/campus-hero.jpg"
+        "images/club-codecraft.jpg"
       ],
       [
         "Creative Canvas",
         "ART & DESIGN",
         "Explore your creativity through design, illustration, photography, and art.",
-        "images/campus-hero.jpg"
+        "images/club-creative-canvas.jpg"
       ],
       [
         "Echo Music Society",
         "MUSIC",
         "Connect with fellow music lovers, jam together, and perform on campus.",
-        "images/campus-hero.jpg"
+        "images/club-echo-music.jpg"
       ],
       [
         "Impact Collective",
         "SOCIAL IMPACT",
         "Make a difference through volunteering, community projects, and campus initiatives.",
-        "images/campus-hero.jpg"
+        "images/club-impact-collective.jpg"
       ]
     ];
 
@@ -291,7 +325,7 @@ async function seedInitialData() {
         "Team up with fellow students to build creative solutions to real-world problems.",
         "Bring your laptop and student ID. Teams of up to 4 participants are welcome.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-buildathon.jpg",
         "upcoming"
       ],
       [
@@ -304,7 +338,7 @@ async function seedInitialData() {
         "Explore visual storytelling, creative thinking, and the fundamentals of design.",
         "Open to beginners and experienced designers. All sketching materials provided.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-design-world.jpg",
         "upcoming"
       ],
       [
@@ -317,7 +351,7 @@ async function seedInitialData() {
         "Enjoy an evening of live music, singing, and performances by fellow students.",
         "Performers should check in 20 minutes early at the backstage desk.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-open-mic.jpg",
         "upcoming"
       ],
       [
@@ -330,7 +364,7 @@ async function seedInitialData() {
         "Join fellow volunteers for a campus clean-up and sustainability initiative.",
         "Wear comfortable outdoor clothing. Gloves and collection bags will be supplied.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-green-drive.jpg",
         "upcoming"
       ],
       [
@@ -343,7 +377,7 @@ async function seedInitialData() {
         "Share ideas, solve coding challenges, and learn from other student developers.",
         "Open to all departments. Bring a project or join a practice pair.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-coding-night.jpg",
         "upcoming"
       ],
       [
@@ -356,7 +390,7 @@ async function seedInitialData() {
         "Discover original student artwork, photography, illustrations, and design projects.",
         "Exhibitors must set up displays by 11:15 AM.",
         "",
-        "images/campus-hero.jpg",
+        "images/event-creative-showcase.jpg",
         "upcoming"
       ]
     ];
