@@ -390,6 +390,54 @@ const MIGRATIONS = [
         }
       }
     }
+  },
+  {
+    id: "007_update_bmsce_event_locations",
+    up: async () => {
+      const bmsceLocations = [
+        ["Buildathon 2026", "CIIE Idea Lab, PJA Block"],
+        ["Design Your World", "ISE Seminar Hall, PJA Block"],
+        ["Campus Open Mic", "Auditorium 1, PJA Block"],
+        ["Green Campus Drive", "Sports Complex & Campus Grounds"],
+        ["Coding Night", "Data Center Lab, PG Block"],
+        ["Creative Showcase", "Auditorium 2, PJA Block"],
+        ["BMSCE Utsav Tech Pre-Hack", "Indoor Stadium, BMSCE"],
+        ["IEEE Embedded & IoT Bootcamp", "ECE Seminar Hall, ECE Block"],
+        ["ACM Winter AlgoArena", "MEL Seminar Hall (7th Floor, PJA Block)"],
+        ["Autonomous Bot Derby", "Mechanical Seminar Hall, Workshop Complex"],
+        ["PhaseShift Tech Colloquium", "MV Hall, BMSCE"],
+        ["Open Source Contribution Sprint", "MESH Hall, PG Block"]
+      ];
+
+      for (const [title, location] of bmsceLocations) {
+        await run(
+          "UPDATE events SET location = ? WHERE LOWER(title) = LOWER(?)",
+          [location, title]
+        );
+      }
+    }
+  },
+  {
+    id: "008_update_club_logos",
+    up: async () => {
+      const clubLogos = [
+        ["CodeCraft", "images/club-logo-codecraft.svg"],
+        ["Creative Canvas", "images/club-logo-creative-canvas.svg"],
+        ["Echo Music Society", "images/club-logo-echo-music.svg"],
+        ["Impact Collective", "images/club-logo-impact-collective.svg"],
+        ["BMSCE IEEE", "images/club-logo-bmsce-ieee.png"],
+        ["Protocol BMSCE", "images/club-logo-protocol-bmsce.png"],
+        ["BMSCE ACM", "images/club-logo-bmsce-acm.webp"],
+        ["BMSCE Robotics Club", "images/club-logo-bmsce-robotics.png"]
+      ];
+
+      for (const [name, logoPath] of clubLogos) {
+        await run(
+          "UPDATE clubs SET image = ? WHERE LOWER(name) = LOWER(?)",
+          [logoPath, name]
+        );
+      }
+    }
   }
 ];
 
@@ -423,49 +471,49 @@ async function seedInitialData() {
         "CodeCraft",
         "TECHNOLOGY",
         "Build projects, explore new technologies, and grow your coding skills together.",
-        "images/club-codecraft.jpg"
+        "images/club-logo-codecraft.svg"
       ],
       [
         "Creative Canvas",
         "ART & DESIGN",
         "Explore your creativity through design, illustration, photography, and art.",
-        "images/club-creative-canvas.jpg"
+        "images/club-logo-creative-canvas.svg"
       ],
       [
         "Echo Music Society",
         "MUSIC",
         "Connect with fellow music lovers, jam together, and perform on campus.",
-        "images/club-echo-music.jpg"
+        "images/club-logo-echo-music.svg"
       ],
       [
         "Impact Collective",
         "SOCIAL IMPACT",
         "Make a difference through volunteering, community projects, and campus initiatives.",
-        "images/club-impact-collective.jpg"
+        "images/club-logo-impact-collective.svg"
       ],
       [
         "BMSCE IEEE",
         "ENGINEERING & TECH",
         "Official IEEE Student Branch at BMSCE hosting hardware workshops, IoT labs, and PhaseShift technical tracks.",
-        "images/club-bmsce-ieee.jpg"
+        "images/club-logo-bmsce-ieee.png"
       ],
       [
         "Protocol BMSCE",
         "COMPUTER SCIENCE",
         "The CSE department technical society at BMSCE driving hackathons, open-source sprints, and developer talks.",
-        "images/event-coding-night.jpg"
+        "images/club-logo-protocol-bmsce.png"
       ],
       [
         "BMSCE ACM",
         "COMPUTING & AI",
         "Student chapter exploring algorithms, competitive programming, and applied machine learning at BMSCE.",
-        "images/event-buildathon.jpg"
+        "images/club-logo-bmsce-acm.webp"
       ],
       [
         "BMSCE Robotics Club",
         "ROBOTICS & HARDWARE",
         "Hands-on autonomous bots, embedded systems, and inter-collegiate robotics competitions built on campus.",
-        "images/club-codecraft.jpg"
+        "images/club-logo-bmsce-robotics.png"
       ]
     ];
 
@@ -487,7 +535,7 @@ async function seedInitialData() {
         "Workshop",
         "2026-12-19",
         "10:00 AM",
-        "Innovation Lab",
+        "CIIE Idea Lab, PJA Block",
         "Team up with fellow students to build creative solutions to real-world problems.",
         "Bring your laptop and student ID. Teams of up to 4 participants are welcome.",
         "",
@@ -500,7 +548,7 @@ async function seedInitialData() {
         "Workshop",
         "2026-12-22",
         "2:00 PM",
-        "Design Studio",
+        "ISE Seminar Hall, PJA Block",
         "Explore visual storytelling, creative thinking, and the fundamentals of design.",
         "Open to beginners and experienced designers. All sketching materials provided.",
         "",
@@ -513,7 +561,7 @@ async function seedInitialData() {
         "Performance",
         "2027-01-09",
         "5:00 PM",
-        "Main Auditorium",
+        "Auditorium 1, PJA Block",
         "Enjoy an evening of live music, singing, and performances by fellow students.",
         "Performers should check in 20 minutes early at the backstage desk.",
         "",
@@ -526,7 +574,7 @@ async function seedInitialData() {
         "Community",
         "2027-01-16",
         "9:00 AM",
-        "College Garden",
+        "Sports Complex & Campus Grounds",
         "Join fellow volunteers for a campus clean-up and sustainability initiative.",
         "Wear comfortable outdoor clothing. Gloves and collection bags will be supplied.",
         "",
@@ -539,7 +587,7 @@ async function seedInitialData() {
         "Meetup",
         "2027-01-23",
         "4:00 PM",
-        "Computer Lab 2",
+        "Data Center Lab, PG Block",
         "Share ideas, solve coding challenges, and learn from other student developers.",
         "Open to all departments. Bring a project or join a practice pair.",
         "",
@@ -552,7 +600,7 @@ async function seedInitialData() {
         "Exhibition",
         "2027-01-30",
         "12:00 PM",
-        "Student Centre",
+        "Auditorium 2, PJA Block",
         "Discover original student artwork, photography, illustrations, and design projects.",
         "Exhibitors must set up displays by 11:15 AM.",
         "",
@@ -565,7 +613,7 @@ async function seedInitialData() {
         "Hackathon",
         "2026-12-27",
         "9:30 AM",
-        "Platinum Jubilee Auditorium",
+        "Indoor Stadium, BMSCE",
         "24-hour student build sprint tackling campus and civic tech problem statements ahead of Utsav.",
         "Teams of 2-4 BMSCE students. Bring college ID and laptops.",
         "",
@@ -578,7 +626,7 @@ async function seedInitialData() {
         "Workshop",
         "2027-01-05",
         "2:00 PM",
-        "ECE Innovation Lab",
+        "ECE Seminar Hall, ECE Block",
         "Hands-on microcontroller interfacing, sensor telemetry, and real-time firmware debugging session.",
         "Hardware kits provided at the lab bench. Basic C programming recommended.",
         "",
@@ -591,7 +639,7 @@ async function seedInitialData() {
         "Competition",
         "2027-01-12",
         "10:30 AM",
-        "CSE Seminar Hall",
+        "MEL Seminar Hall (7th Floor, PJA Block)",
         "Timed algorithmic problem-solving contest across data structures, graphs, and dynamic programming.",
         "Individual participation. College ID required for entry.",
         "",
@@ -604,7 +652,7 @@ async function seedInitialData() {
         "Showcase",
         "2027-01-19",
         "3:00 PM",
-        "BMSCE Main Quad",
+        "Mechanical Seminar Hall, Workshop Complex",
         "Live line-follower, obstacle-avoidance, and rover navigation trials built by student engineering teams.",
         "Safety check and battery inspection at 2:15 PM.",
         "",
@@ -617,7 +665,7 @@ async function seedInitialData() {
         "Seminar",
         "2027-01-26",
         "11:00 AM",
-        "Melinda Hall",
+        "MV Hall, BMSCE",
         "Alumni engineers and industry speakers share insights on cloud systems, AI safety, and semiconductor design.",
         "Open to all BMSCE branches. Seats allocated first-come, first-served.",
         "",
@@ -630,7 +678,7 @@ async function seedInitialData() {
         "Meetup",
         "2027-02-02",
         "4:00 PM",
-        "CSE Lab 3",
+        "MESH Hall, PG Block",
         "Guided Git workflow workshop helping first- and second-year students ship their first pull requests.",
         "Create a GitHub account before attending and bring your laptop.",
         "",

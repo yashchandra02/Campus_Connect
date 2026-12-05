@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="icGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a9d8f"/>
+      <stop offset="100%" stop-color="#e9c46a"/>
+    </linearGradient>
+    <radialGradient id="icGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#2a9d8f" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#13161b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="540" fill="#13161b"/>
+  <rect width="960" height="540" fill="url(#icGlow)"/>
+  <g transform="translate(480, 212)">
+    <circle cx="0" cy="0" r="88" fill="#1b1f26" stroke="url(#icGrad)" stroke-width="5"/>
+    <path d="M0,48 C-40,22 -42,-28 0,-52 C42,-28 40,22 0,48 Z" fill="none" stroke="url(#icGrad)" stroke-width="6"/>
+    <line x1="0" y1="-44" x2="0" y2="52" stroke="#f7f4ed" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0,8 L24,-10 M0,-14 L-22,-28" stroke="#f7f4ed" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+  <text x="480" y="388" text-anchor="middle" font-family="Georgia, serif" font-size="48" font-weight="700" fill="#f7f4ed" letter-spacing="0.5">Impact Collective</text>
+  <text x="480" y="428" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#e9c46a" letter-spacing="6">SOCIAL IMPACT</text>
+</svg>

@@ -14,11 +14,11 @@
         rel="stylesheet"
     >
 
-    <link rel="stylesheet" href="IndexStyle/main.css?v=2">
-    <link rel="stylesheet" href="IndexStyle/header-hero.css?v=2">
-    <link rel="stylesheet" href="IndexStyle/clubs-events.css?v=2">
-    <link rel="stylesheet" href="IndexStyle/footer-about.css?v=2">
-    <link rel="stylesheet" href="IndexStyle/responsive.css?v=2">
+    <link rel="stylesheet" href="IndexStyle/main.css?v=8">
+    <link rel="stylesheet" href="IndexStyle/header-hero.css?v=8">
+    <link rel="stylesheet" href="IndexStyle/clubs-events.css?v=8">
+    <link rel="stylesheet" href="IndexStyle/footer-about.css?v=8">
+    <link rel="stylesheet" href="IndexStyle/responsive.css?v=8">
 
     <style>
         .club-details-page {
@@ -40,37 +40,37 @@
         }
 
         .back-link:hover {
-            color: var(--accent-cyan);
+            color: var(--accent);
         }
 
         .back-link:focus-visible,
         .club-details-button:focus-visible,
         .club-detail-event a:focus-visible {
-            outline: 3px solid var(--accent-cyan);
+            outline: 3px solid var(--accent);
             outline-offset: 4px;
         }
 
         .club-details-card {
             overflow: hidden;
             border: 1px solid var(--border);
-            border-radius: 20px;
-            background: linear-gradient(160deg, rgba(24, 27, 48, 0.9), rgba(13, 15, 29, 0.96));
+            border-radius: 16px;
+            background: linear-gradient(165deg, #1e2229 0%, #171a20 100%);
             color: var(--text);
-            box-shadow:
-                0 20px 48px rgba(4, 5, 12, 0.55),
-                0 0 36px rgba(124, 58, 237, 0.16);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
         }
 
         .club-details-banner {
             min-height: 220px;
-            background: #141728;
+            background: #13161b;
+            border-bottom: 1px solid var(--border);
         }
 
         .club-details-banner img {
             display: block;
             width: 100%;
-            height: 320px;
-            object-fit: cover;
+            height: 290px;
+            padding: 24px;
+            object-fit: contain;
             object-position: center;
         }
 
@@ -81,12 +81,8 @@
         .club-details-category {
             display: inline-block;
             margin-bottom: 10px;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: rgba(167, 139, 250, 0.15);
-            border: 1px solid rgba(167, 139, 250, 0.35);
-            color: #ddd6fe;
-            font-size: 0.75rem;
+            color: var(--accent);
+            font-size: 0.78rem;
             font-weight: 800;
             letter-spacing: 1.8px;
             text-transform: uppercase;
@@ -128,7 +124,7 @@
             text-align: center;
             text-decoration: none;
             cursor: pointer;
-            box-shadow: 0 10px 26px rgba(124, 58, 237, 0.32);
+            box-shadow: 0 8px 20px rgba(231, 111, 81, 0.28);
             transition:
                 background 0.2s ease,
                 color 0.2s ease,
@@ -138,20 +134,20 @@
 
         .club-details-button:hover {
             background: var(--grad-primary-hover);
-            box-shadow: 0 14px 32px rgba(219, 39, 119, 0.4);
+            box-shadow: 0 12px 26px rgba(231, 111, 81, 0.36);
             transform: translateY(-2px);
         }
 
         .club-details-button.secondary {
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(165, 180, 252, 0.36);
+            background: rgba(255, 255, 255, 0.03);
+            border-color: #464c56;
             color: var(--text);
             box-shadow: none;
         }
 
         .club-details-button.secondary:hover {
-            background: rgba(56, 189, 248, 0.12);
-            border-color: var(--accent-cyan);
+            background: rgba(244, 162, 97, 0.1);
+            border-color: var(--accent);
             color: var(--text);
         }
 
@@ -186,10 +182,10 @@
             padding: 24px;
             margin: 0;
             border: 1px solid var(--border);
-            border-radius: 16px;
-            background: linear-gradient(160deg, rgba(24, 27, 48, 0.88), rgba(13, 15, 29, 0.94));
+            border-radius: 14px;
+            background: linear-gradient(165deg, #1e2229 0%, #171a20 100%);
             color: var(--text);
-            box-shadow: 0 10px 28px rgba(4, 5, 12, 0.35);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
             transition:
                 transform 0.2s ease,
                 box-shadow 0.2s ease,
@@ -198,8 +194,8 @@
 
         .club-detail-event:hover {
             transform: translateY(-3px);
-            border-color: var(--accent-cyan);
-            box-shadow: 0 14px 32px rgba(56, 189, 248, 0.16);
+            border-color: rgba(244, 162, 97, 0.55);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
         }
 
         .club-detail-event h3 {
@@ -219,21 +215,21 @@
             display: inline-block;
             margin-top: auto;
             padding-top: 8px;
-            color: var(--accent-cyan);
+            color: var(--accent);
             font-weight: 700;
             text-decoration-thickness: 1px;
             text-underline-offset: 4px;
         }
 
         .club-detail-event a:hover {
-            color: var(--accent-pink);
+            color: var(--accent-hover);
         }
 
         .club-details-message {
             padding: 28px;
             border: 1px solid var(--border);
             border-radius: 14px;
-            background: rgba(20, 23, 40, 0.82);
+            background: var(--surface);
             color: var(--text);
             line-height: 1.8;
         }
@@ -314,11 +310,11 @@
             box-sizing: border-box;
             padding: 24px;
             border: 1px solid var(--border);
-            border-radius: 16px;
-            background: linear-gradient(160deg, rgba(24, 27, 48, 0.88), rgba(13, 15, 29, 0.94));
+            border-radius: 14px;
+            background: linear-gradient(165deg, #1e2229 0%, #171a20 100%);
             color: var(--text);
             text-decoration: none;
-            box-shadow: 0 10px 28px rgba(4, 5, 12, 0.35);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
             transition:
                 transform 0.2s ease,
                 box-shadow 0.2s ease,
@@ -327,12 +323,12 @@
 
         .club-detail-event-link:hover {
             transform: translateY(-4px);
-            border-color: var(--accent-cyan);
-            box-shadow: 0 16px 34px rgba(56, 189, 248, 0.18);
+            border-color: rgba(244, 162, 97, 0.55);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.36);
         }
 
         .club-detail-event-link:focus-visible {
-            outline: 3px solid var(--accent-cyan);
+            outline: 3px solid var(--accent);
             outline-offset: 4px;
         }
 
@@ -352,7 +348,7 @@
         .club-detail-event-cta {
             margin-top: auto;
             padding-top: 8px;
-            color: var(--accent-cyan);
+            color: var(--accent);
             font-weight: 700;
         }
 
@@ -427,7 +423,6 @@
             <div class="footer-links">
                 <a href="FEindex.html#clubs">Clubs</a>
                 <a href="FEindex.html#events">Events</a>
-                <a href="FEindex.html#about">About</a>
                 <a href="index.html">Admin Portal</a>
             </div>
 
@@ -438,6 +433,7 @@
     </footer>
 
     <script src="config.js" defer></script>
-    <script src="club-details.js" defer></script>
+    <script src="page-transition.js?v=8" defer></script>
+    <script src="club-details.js?v=8" defer></script>
 </body>
 </html>

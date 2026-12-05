@@ -1,6 +1,6 @@
 /* ========================================
    CAMPUSCONNECT — ABOUT & FOOTER
-   Modern Aurora Gradient Theme
+   Warm Editorial Slate & Sunset Coral Theme
    ======================================== */
 
 /* ---------- ABOUT SECTION ---------- */
@@ -11,9 +11,8 @@
     padding-block: 100px;
     border-top: 1px solid var(--border);
     background:
-        radial-gradient(ellipse 50% 60% at 85% 50%, rgba(124, 58, 237, 0.24), transparent 65%),
-        radial-gradient(ellipse 40% 50% at 12% 20%, rgba(236, 72, 153, 0.14), transparent 60%),
-        linear-gradient(135deg, #131029 0%, #0d1226 55%, #080911 100%);
+        radial-gradient(ellipse 45% 55% at 88% 45%, rgba(231, 111, 81, 0.14), transparent 65%),
+        linear-gradient(135deg, #16181d 0%, #121417 65%, #111315 100%);
 }
 
 .about-inner {
@@ -31,17 +30,18 @@
 }
 
 .about-heading .eyebrow {
-    color: var(--accent-cyan);
+    color: var(--accent);
 }
 
 .about-heading h2 {
     max-width: 660px;
     font-size: clamp(2.8rem, 5vw, 4.8rem);
     letter-spacing: -1.8px;
+    color: var(--text);
 }
 
 .about-heading h2 span {
-    background: var(--grad-text);
+    background: var(--grad-warm-subtle);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -55,7 +55,7 @@
 }
 
 .about-content > p {
-    margin-bottom: 27px;
+    margin-bottom: 0;
     color: var(--muted);
     font-size: 0.94rem;
     line-height: 2;
@@ -69,9 +69,9 @@
     width: 200px;
     height: 200px;
     place-items: center;
-    border: 1px solid rgba(167, 139, 250, 0.22);
+    border: 1px solid rgba(244, 162, 97, 0.16);
     border-radius: 50%;
-    color: rgba(167, 139, 250, 0.16);
+    color: rgba(244, 162, 97, 0.12);
     pointer-events: none;
 }
 
@@ -79,7 +79,7 @@
 .about-decoration::after {
     position: absolute;
     inset: 13px;
-    border: 1px solid rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(231, 111, 81, 0.12);
     border-radius: 50%;
     content: "";
 }
@@ -100,7 +100,7 @@
 .site-footer {
     padding-block: 32px 25px;
     border-top: 1px solid var(--border);
-    background: #07080f;
+    background: #0d0f11;
 }
 
 .footer-inner {
@@ -136,14 +136,14 @@
 }
 
 .footer-links a:hover {
-    color: var(--accent-cyan);
+    color: var(--accent);
 }
 
 .footer-credit {
     grid-column: 1 / -1;
     padding-top: 19px;
     border-top: 1px solid var(--border);
-    color: #94a3b8;
+    color: #8f96a3;
     font-size: 0.68rem;
     font-weight: 600;
     letter-spacing: 1.4px;
@@ -151,7 +151,7 @@
 
 .footer-credit span {
     padding-inline: 5px;
-    color: var(--accent-pink);
+    color: var(--accent-warm);
 }
 
 
