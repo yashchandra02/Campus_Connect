@@ -194,6 +194,26 @@ const MIGRATIONS = [
         );
       }
     }
+  },
+  {
+    id: "004_seed_sample_event_rules",
+    up: async () => {
+      const sampleRules = [
+        ["Buildathon 2026", "Bring your laptop and student ID. Teams of up to 4 participants are welcome."],
+        ["Design Your World", "Open to beginners and experienced designers. All sketching materials provided."],
+        ["Campus Open Mic", "Performers should check in 20 minutes early at the backstage desk."],
+        ["Green Campus Drive", "Wear comfortable outdoor clothing. Gloves and collection bags will be supplied."],
+        ["Coding Night", "Open to all departments. Bring a project or join a practice pair."],
+        ["Creative Showcase", "Exhibitors must set up displays by 11:15 AM."]
+      ];
+
+      for (const [title, rules] of sampleRules) {
+        await run(
+          "UPDATE events SET rules = ? WHERE title = ? AND (rules IS NULL OR TRIM(rules) = '')",
+          [rules, title]
+        );
+      }
+    }
   }
 ];
 
