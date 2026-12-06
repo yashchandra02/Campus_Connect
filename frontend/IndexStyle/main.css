@@ -354,7 +354,8 @@ body.is-page-exiting footer {
     transform: scaleX(1);
 }
 
-.event-details-page.event-page-enter {
+.event-details-page.event-page-enter,
+.club-details-page.event-page-enter {
     animation: ccEventPageReveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

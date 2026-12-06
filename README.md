@@ -1,61 +1,86 @@
-# CampusConnect — College Clubs & Events Portal
+# CampusConnect — College Clubs & Events Portal (BMSCE)
 
-CampusConnect is a full-stack college portal where students can discover campus clubs, browse and filter upcoming events, view club/event details, and register for events—while club administrators securely manage clubs, events, cancellations, and student registrations.
+**CampusConnect** is a full-stack web application built for **B.M.S. College of Engineering (BMSCE)** where students discover campus clubs, search and filter upcoming events across real BMSCE venues, explore club and event details with animated page transitions, and register with compulsory Student ID validation — while club administrators securely manage clubs, events, cancellations, and student registration rosters.
+
+---
+
+## Key Features
+
+### Student Portal (`frontend/FEindex.html`, `club-details.html`, `event-details.html`)
+- **Warm Editorial Slate & Sunset Coral Theme:** Alternating dark slate (`#111315`) and warm editorial cream (`#f7f4ed`) surfaces with coral (`#e76f51`) and amber (`#f4a261`) accents, pairing *Playfair Display* headings with *DM Sans* UI controls.
+- **BMSCE Campus Identity:** Features an HD hero landmark of BMSCE's **B. S. Narayan Platinum Jubilee Academic (PJA) Block**, **8 active campus clubs** (*BMSCE ACM*, *BMSCE IEEE*, *BMSCE Robotics Club*, *Protocol BMSCE*, *CodeCraft*, *Creative Canvas*, *Echo Music Society*, and *Impact Collective*) with official and custom SVG logos, and **12 upcoming events** mapped to real BMSCE venues (PJA Block, PG Block, Bull Temple Seminar Hall 1, Indoor Stadium, etc.).
+- **Live Search & Multi-Criteria Filtering:** Filter events in real time by keyword, organising club, category, and date window (*Today*, *This Week*, *This Month*) without page reloads.
+- **Animated Page Transitions (`page-transition.js`):** Smooth editorial curtain transitions (`"Opening Club Profile"` and `"Opening Event Registration"`) with upward arrival reveals, `bfcache` (`pageshow`) reset support, and `prefers-reduced-motion` accessibility.
+- **Validated Student Registration:** Enforces compulsory `student_id` (e.g., `1BM23CS001`), valid email formatting, duplicate signup prevention (`HTTP 409`), and automatic locking on past or cancelled events.
+
+### Admin Portal (`frontend/index.html`)
+- **Protected Authentication:** Salted `crypto.scrypt` password verification (`timingSafeEqual`) issuing revocable HS256 JWT sessions tracked in SQLite (`admin_sessions`).
+- **Clubs, Events & Registrations Management:** Inline creation, editing, cancellation/restoration, and deletion of events; club management with transactional event-name cascades and delete protection (`HTTP 409`); and event-filtered student registration rosters.
+
+---
 
 ## Technologies
 
-- **Frontend (Student Portal & Admin Portal):** HTML, CSS, Vanilla JavaScript, Fetch API
-- **Backend:** Node.js, Express.js
-- **Database:** SQLite (`sqlite3`)
-- **Testing:** Node.js built-in test runner (`node:test`) and `node:assert/strict`
+- **Frontend (Student & Admin Portals):** HTML5, CSS3, Vanilla JavaScript (ES6+), Fetch API, Google Fonts (*Playfair Display* & *DM Sans*)
+- **Backend:** Node.js, Express.js (`^4.21.2`), `cors` (`^2.8.5`), `dotenv` (`^16.4.7`)
+- **Database:** SQLite 3 (`sqlite3 ^5.1.7`) with `PRAGMA foreign_keys = ON` and idempotent migrations (`001`–`008`)
+- **Testing & CI:** Node.js built-in test runner (`node:test`), `node:assert/strict`, and GitHub Actions (`.github/workflows/backend-tests.yml`)
+
+---
 
 ## Repository Structure
 
 ```text
 CampusConnect/
-├── frontend/                  # Student & Admin static frontend
-│   ├── FEindex.html           # Student homepage
-│   ├── FEscript.js            # Student homepage Fetch API integration & filters
-│   ├── club-details.html      # Student club detail page
-│   ├── club-details.js        # Club & associated events loader
-│   ├── event-details.html     # Student event detail & registration page
-│   ├── event-details.js       # Event details, validation & registration submission
-│   ├── IndexStyle/            # Student portal stylesheets
-│   ├── images/                # Static image assets
-│   ├── index.html             # Admin portal (login & dashboard)
-│   ├── script.js              # Admin portal API integration
-│   ├── style.css              # Admin portal stylesheet
-│   └── config.js              # Configurable frontend API_BASE_URL
-├── backend/                   # Canonical Express + SQLite backend
-│   ├── server.js              # Express app setup, CORS, security headers, error handling
-│   ├── database.js            # SQLite connection, migrations, seed data, admin helpers
+├── frontend/                   # Student & Admin static frontend
+│   ├── FEindex.html            # Student homepage (PJA Block hero, Our Clubs, Events, About)
+│   ├── FEscript.js             # Homepage API loader, DOM rendering & live multi-filters
+│   ├── club-details.html       # Club profile & associated events page
+│   ├── club-details.js         # Club metadata & chronological events loader
+│   ├── event-details.html      # Event detail, rules & student registration page
+│   ├── event-details.js        # Event details, registration validation & signup handler
+│   ├── page-transition.js      # Editorial transition curtain & reveal animations
+│   ├── IndexStyle/             # Modular stylesheets (main, header-hero, clubs-events, footer-about, responsive)
+│   ├── images/                 # PJA Block hero photo, official/SVG club logos & event images
+│   ├── index.html              # Protected Admin Portal (login & dashboard tabs)
+│   ├── script.js               # Admin portal API integration & session handling
+│   ├── style.css               # Admin portal stylesheet
+│   └── config.js               # Configurable frontend API_BASE_URL
+├── backend/                    # Express.js + SQLite backend API
+│   ├── server.js               # Express app, CORS allowlist, security headers & error handlers
+│   ├── database.js             # SQLite schema, migrations 001–008, seed data & admin helpers
 │   ├── middleware/
-│   │   └── auth.js            # Bearer JWT & active session verification middleware
+│   │   └── auth.js             # Bearer JWT & active admin_sessions verification middleware
 │   ├── routes/
-│   │   ├── auth.js            # Admin login, logout, session check
-│   │   ├── clubs.js           # Club CRUD endpoints
-│   │   ├── events.js          # Event CRUD, filtering & status endpoints
-│   │   └── registrations.js   # Student registration & admin listing endpoints
+│   │   ├── auth.js             # Admin login, logout & /me profile routes
+│   │   ├── clubs.js            # Club CRUD routes with transactional event rename cascade
+│   │   ├── events.js           # Event CRUD, filtering & status routes
+│   │   └── registrations.js    # Public registration submission & admin roster listing
 │   ├── scripts/
-│   │   └── create-admin.js    # CLI helper to create an admin account
+│   │   └── create-admin.js     # Interactive CLI helper to create local admin accounts
 │   ├── utils/
-│   │   ├── auth.js            # scrypt password hashing & HS256 JWT signing/verification
-│   │   └── validation.js      # Shared date, time, URL, and payload validators
+│   │   ├── auth.js             # scrypt hashing & HS256 JWT signing/verification
+│   │   └── validation.js       # Calendar date, time format, HTTP(S) URL & payload validators
 │   ├── tests/
-│   │   └── api.test.js        # Automated backend integration tests (isolated test DB)
-│   ├── .env.example           # Example environment configuration
-│   └── package.json
+│   │   └── api.test.js         # 27 automated integration tests across 7 suites (isolated temp DB)
+│   ├── .env.example            # Sample environment configuration
+│   ├── package.json
+│   └── package-lock.json
 ├── .github/workflows/
-│   └── backend-tests.yml      # CI workflow for backend tests
+│   └── backend-tests.yml       # GitHub Actions CI workflow running backend tests on push/PR
 ├── .gitignore
 └── README.md
 ```
 
+---
+
 ## Requirements
 
-- Node.js 18 or newer (tested on Node 26)
-- npm
-- A local static HTTP server for serving the frontend HTML pages (for example VS Code Live Server on port `5500`, `npx serve`, or `python -m http.server 5500`)
+- **Node.js 18+** (CI runs on Node `20`)
+- **npm**
+- Any local static HTTP server for `frontend/` (for example VS Code **Live Server** on port `5500`, `npx serve frontend -l 5500`, or `python -m http.server 5500`)
+
+---
 
 ## Setup & Installation
 
@@ -82,19 +107,19 @@ CLIENT_ORIGIN=http://localhost:5500,http://127.0.0.1:5500
 JWT_SECRET=replace_with_a_secure_random_secret
 ```
 
-- `PORT`: Port for the Express API (default `5000`).
+- `PORT`: Express API port (default `5000`).
 - `CLIENT_ORIGIN`: Comma-separated list of allowed frontend origins for CORS.
-- `JWT_SECRET`: Secret used to sign admin session tokens. Generate a strong random string (for example with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Never commit `.env` to Git.
+- `JWT_SECRET`: Random secret for signing admin JWTs (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Never commit `.env` to Git.
 
 ### 3. Create an initial admin account
 
-No default admin password is stored in source code or seed data. Create your local admin account from `backend/`:
+No default admin credentials exist in source code or seed data. Create a local admin account from `backend/`:
 
 ```powershell
 npm run create-admin
 ```
 
-Follow the interactive prompts for username (min 3 characters), optional email, and password (min 8 characters). You can also pass `--username`, `--email`, and `--password` flags, or set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in your environment during first startup.
+Follow the interactive prompts (or pass `--username`, `--email`, and `--password` flags, or set `ADMIN_USERNAME` and `ADMIN_PASSWORD` during first startup).
 
 ### 4. Start the backend server
 
@@ -104,23 +129,23 @@ From `backend/`:
 npm start
 ```
 
-The SQLite database is created automatically at `backend/database/campus_connect.db`, migrations are applied safely, and initial clubs and upcoming events are seeded if empty.
-
-Verify the server is running by opening `http://localhost:5000/api/health` (`{"status":"ok"}`).
+SQLite initializes automatically at `backend/database/campus_connect.db`, runs migrations `001`–`008`, and seeds clubs, logos, BMSCE event venues, and upcoming events. Verify health at `http://localhost:5000/api/health` (`{"status":"ok"}`).
 
 ### 5. Start the frontend
 
-Serve the `frontend/` directory over HTTP (for example using VS Code Live Server on port `5500`, `npx serve frontend -l 5500`, or `python -m http.server 5500` inside `frontend/`):
+Serve `frontend/` over HTTP (for example using VS Code **Live Server** on port `5500` or `python -m http.server 5500`):
 
 ```powershell
 cd frontend
 python -m http.server 5500
 ```
 
-- **Student Portal:** `http://localhost:5500/FEindex.html`
-- **Admin Portal:** `http://localhost:5500/index.html`
+- **Student Portal:** `http://localhost:5500/FEindex.html` (or `http://localhost:5500/frontend/FEindex.html` when Live Server opens the repository root)
+- **Admin Portal:** `http://localhost:5500/index.html` (or `http://localhost:5500/frontend/index.html` when Live Server opens the repository root)
 
-If your backend runs on a different URL or port than `http://localhost:5000/api`, configure it via `config.js`, a `<meta name="api-base-url" content="https://your-api/api">` tag, or `localStorage.setItem("campusconnect_api_base_url", "...")`.
+To point the frontend at a non-default backend URL, update `frontend/config.js`, add `<meta name="api-base-url" content="https://your-api/api">`, or set `localStorage.setItem("campusconnect_api_base_url", "...")`.
+
+---
 
 ## API Endpoints
 
@@ -128,7 +153,7 @@ If your backend runs on a different URL or port than `http://localhost:5000/api`
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Backend health check |
+| `GET` | `/api/health` | Backend health check (`{"status":"ok"}`) |
 | `GET` | `/api/clubs` | List all clubs |
 | `GET` | `/api/clubs/:id` | Get a single club by ID |
 | `GET` | `/api/events` | List events (supports `?club=`, `?category=`, `?status=`) |
@@ -153,15 +178,17 @@ Protected routes require `Authorization: Bearer <token>` issued by `POST /api/au
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Public | Verify credentials and issue a session JWT |
-| `POST` | `/api/auth/logout` | Authenticated | Revoke the current session token |
-| `GET` | `/api/auth/me` | Authenticated | Return current authenticated admin profile |
+| `POST` | `/api/auth/logout` | Authenticated | Revoke the current session token (`jti`) |
+| `GET` | `/api/auth/me` | Authenticated | Return authenticated admin profile |
 | `POST` | `/api/clubs` | Admin | Create a new club |
-| `PUT` | `/api/clubs/:id` | Admin | Update a club (renames cascade to associated events) |
+| `PUT` | `/api/clubs/:id` | Admin | Update a club (renames cascade atomically to associated events) |
 | `DELETE` | `/api/clubs/:id` | Admin | Delete a club (blocked with `409` if events reference it) |
 | `POST` | `/api/events` | Admin | Create an event (validates date, time, URL, and club existence) |
 | `PUT` | `/api/events/:id` | Admin | Update, cancel, or reactivate an event |
 | `DELETE` | `/api/events/:id` | Admin | Delete an event and cascade-delete its registrations |
 | `GET` | `/api/registrations` | Admin | List registrations (optional `?event_id=`) with event metadata |
+
+---
 
 ## Automated Testing
 
@@ -171,11 +198,4 @@ From `backend/`:
 npm test
 ```
 
-Tests automatically create an isolated temporary SQLite database in the OS temp directory, start an ephemeral Express server on port `0`, run all suites (health, auth, clubs CRUD, events CRUD/validation, registrations, club rename cascade, and integration checks), and clean up afterwards—never modifying `backend/database/campus_connect.db`.
-
-## Implementation Notes
-
-- Both the student portal (`FEscript.js`, `club-details.js`, `event-details.js`) and the admin portal (`script.js`) are fully connected to the Express + SQLite backend via the Fetch API.
-- Passwords are hashed using Node.js `crypto.scrypt` with random 16-byte salts and verified with `crypto.timingSafeEqual`.
-- Sessions are backed by HS256 JWTs tracked in `admin_sessions` so server-side logout immediately revokes active tokens.
-- Duplicate root backend prototype files (`server.js`, `database.js`, `clubs.js`, `events.js`, `registrations.js`, `package.json`) were removed; `backend/` is the single canonical backend.
+All **27 integration tests across 7 suites** create an isolated temporary SQLite database in `os.tmpdir()`, bind an ephemeral Express server on port `0`, verify health/error handling, admin authentication/RBAC/logout revocation, Clubs & Events CRUD, strict validation, student registration constraints, and club rename cascades, and clean up afterwards without touching `backend/database/campus_connect.db`.

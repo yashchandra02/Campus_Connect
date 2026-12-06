@@ -1,12 +1,16 @@
 /* ==========================================================================
    CampusConnect Page Transition
-   Smooth editorial curtain + entrance reveal when opening event registration
+   Smooth editorial curtain + entrance reveal for event and club details
    ========================================================================== */
 
-(function setupEventPageTransition() {
-    const STORAGE_KEY = "cc_event_transition";
+(function setupDetailsPageTransition() {
+    const STORAGE_KEY = "cc_page_transition";
     const EXIT_DURATION_MS = 650;
     const ENTER_CLEANUP_MS = 520;
+    const TARGET_TITLES = {
+        event: "Opening Event Registration",
+        club: "Opening Club Profile"
+    };
     const reducedMotionQuery = window.matchMedia
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
         : null;
@@ -18,34 +22,36 @@
         return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
     }
 
-    function ensureOverlay() {
-        if (overlayEl && document.body.contains(overlayEl)) {
-            return overlayEl;
+    function ensureOverlay(titleText) {
+        if (!overlayEl || !document.body.contains(overlayEl)) {
+            const existing = document.getElementById("cc-page-transition");
+            if (existing) {
+                overlayEl = existing;
+            } else {
+                const el = document.createElement("div");
+                el.id = "cc-page-transition";
+                el.className = "page-transition-overlay";
+                el.setAttribute("aria-hidden", "true");
+                el.innerHTML = `
+                    <div class="page-transition-card">
+                        <div class="page-transition-emblem" aria-hidden="true">✳</div>
+                        <p class="page-transition-kicker">BMSCE · CAMPUSCONNECT</p>
+                        <h2 class="page-transition-title"></h2>
+                        <div class="page-transition-bar">
+                            <span class="page-transition-bar-fill"></span>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(el);
+                overlayEl = el;
+            }
         }
 
-        const existing = document.getElementById("cc-page-transition");
-        if (existing) {
-            overlayEl = existing;
-            return overlayEl;
+        const heading = overlayEl.querySelector(".page-transition-title");
+        if (heading) {
+            heading.textContent = titleText || TARGET_TITLES.event;
         }
-
-        const el = document.createElement("div");
-        el.id = "cc-page-transition";
-        el.className = "page-transition-overlay";
-        el.setAttribute("aria-hidden", "true");
-        el.innerHTML = `
-            <div class="page-transition-card">
-                <div class="page-transition-emblem" aria-hidden="true">✳</div>
-                <p class="page-transition-kicker">BMSCE · CAMPUSCONNECT</p>
-                <h2 class="page-transition-title">Opening Event Registration</h2>
-                <div class="page-transition-bar">
-                    <span class="page-transition-bar-fill"></span>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(el);
-        overlayEl = el;
-        return el;
+        return overlayEl;
     }
 
     function resetOverlayState() {
@@ -57,24 +63,24 @@
     }
 
     function playArrivalAnimation() {
-        let cameFromEventLink = false;
+        let transitionKind = "";
         try {
-            cameFromEventLink = sessionStorage.getItem(STORAGE_KEY) === "1";
+            transitionKind = sessionStorage.getItem(STORAGE_KEY) || "";
             sessionStorage.removeItem(STORAGE_KEY);
         } catch {
-            cameFromEventLink = false;
+            transitionKind = "";
         }
 
-        const detailsRoot = document.querySelector(".event-details-page");
+        const detailsRoot = document.querySelector(".event-details-page, .club-details-page");
         if (detailsRoot && !prefersReducedMotion()) {
             detailsRoot.classList.add("event-page-enter");
         }
 
-        if (!cameFromEventLink || prefersReducedMotion()) {
+        if (!TARGET_TITLES[transitionKind] || prefersReducedMotion()) {
             return;
         }
 
-        const overlay = ensureOverlay();
+        const overlay = ensureOverlay(TARGET_TITLES[transitionKind]);
         overlay.classList.add("is-visible");
 
         window.requestAnimationFrame(() => {
@@ -99,9 +105,16 @@
         return true;
     }
 
+    function getTransitionKind(anchor) {
+        const href = anchor ? anchor.getAttribute("href") || "" : "";
+        if (href.includes("club-details.html")) return "club";
+        if (href.includes("event-details.html")) return "event";
+        return "";
+    }
+
     document.addEventListener("click", event => {
         const anchor = event.target instanceof Element
-            ? event.target.closest('a[href*="event-details.html"]')
+            ? event.target.closest('a[href*="event-details.html"], a[href*="club-details.html"]')
             : null;
 
         if (!shouldHandleClick(event, anchor) || isNavigating) {
@@ -109,7 +122,8 @@
         }
 
         const destination = anchor.href;
-        if (!destination) return;
+        const transitionKind = getTransitionKind(anchor);
+        if (!destination || !transitionKind) return;
 
         if (prefersReducedMotion()) {
             return;
@@ -119,12 +133,12 @@
         isNavigating = true;
 
         try {
-            sessionStorage.setItem(STORAGE_KEY, "1");
+            sessionStorage.setItem(STORAGE_KEY, transitionKind);
         } catch {
             // Ignore storage errors in restricted browsing contexts.
         }
 
-        const overlay = ensureOverlay();
+        const overlay = ensureOverlay(TARGET_TITLES[transitionKind]);
         overlay.classList.remove("is-leaving");
         document.body.classList.add("is-page-exiting");
 
