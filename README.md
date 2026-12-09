@@ -23,8 +23,9 @@
 
 - **Frontend (Student & Admin Portals):** HTML5, CSS3, Vanilla JavaScript (ES6+), Fetch API, Google Fonts (*Playfair Display* & *DM Sans*)
 - **Backend:** Node.js, Express.js (`^4.21.2`), `cors` (`^2.8.5`), `dotenv` (`^16.4.7`)
-- **Database:** SQLite 3 (`sqlite3 ^5.1.7`) with `PRAGMA foreign_keys = ON` and idempotent migrations (`001`–`008`)
-- **Testing & CI:** Node.js built-in test runner (`node:test`), `node:assert/strict`, and GitHub Actions (`.github/workflows/backend-tests.yml`)
+- **Database:** **MySQL 8.0 (`mysql2 ^3.x`)** by default with connection pooling, InnoDB foreign keys, transactional operations, and idempotent migrations (`001`–`010`) covering `clubs`, `events`, `students`, `club_memberships`, `registrations`, `admin_users`, and `admin_sessions` (plus an optional `DB_CLIENT=sqlite` fallback mode for isolated offline testing)
+- **Master Dataset Integration:** `backend/database/club_management_master_dataset.csv` (`15` clubs, `40` events, `483` students, `598` club memberships, and `2,433` registration/attendance records) imported idempotently via `backend/services/datasetImporter.js` and `npm run import-dataset`
+- **Testing & CI:** Node.js built-in test runner (`node:test`), `node:assert/strict`, and GitHub Actions (`.github/workflows/backend-tests.yml`) running both SQLite and MySQL 8.0 suites
 
 ---
 
@@ -46,24 +47,30 @@ CampusConnect/
 │   ├── script.js               # Admin portal API integration & session handling
 │   ├── style.css               # Admin portal stylesheet
 │   └── config.js               # Configurable frontend API_BASE_URL
-├── backend/                    # Express.js + SQLite backend API
+├── backend/                    # Express.js + MySQL backend API
 │   ├── server.js               # Express app, CORS allowlist, security headers & error handlers
-│   ├── database.js             # SQLite schema, migrations 001–008, seed data & admin helpers
+│   ├── database.js             # Dual MySQL 8.0 / SQLite layer, migrations 001–010 & seed data
+│   ├── database/
+│   │   └── club_management_master_dataset.csv  # 2,433-row club, event & attendance dataset
+│   ├── services/
+│   │   └── datasetImporter.js  # Transactional CSV parser & idempotent dataset importer
 │   ├── middleware/
 │   │   └── auth.js             # Bearer JWT & active admin_sessions verification middleware
 │   ├── routes/
 │   │   ├── auth.js             # Admin login, logout & /me profile routes
-│   │   ├── clubs.js            # Club CRUD routes with transactional event rename cascade
-│   │   ├── events.js           # Event CRUD, filtering & status routes
-│   │   └── registrations.js    # Public registration submission & admin roster listing
+│   │   ├── clubs.js            # Club CRUD routes with coordinator, member count & cascade
+│   │   ├── events.js           # Event CRUD, capacity, participation count & filtering
+│   │   ├── registrations.js    # Public registration submission & admin roster listing
+│   │   └── stats.js            # Aggregate database metrics & department breakdown (/api/stats)
 │   ├── scripts/
-│   │   └── create-admin.js     # Interactive CLI helper to create local admin accounts
+│   │   ├── create-admin.js     # Interactive CLI helper to create local admin accounts
+│   │   └── import-dataset.js   # CLI script to import/re-sync club_management_master_dataset.csv
 │   ├── utils/
 │   │   ├── auth.js             # scrypt hashing & HS256 JWT signing/verification
 │   │   └── validation.js       # Calendar date, time format, HTTP(S) URL & payload validators
 │   ├── tests/
-│   │   └── api.test.js         # 27 automated integration tests across 7 suites (isolated temp DB)
-│   ├── .env.example            # Sample environment configuration
+│   │   └── api.test.js         # 29 automated integration tests across 8 suites
+│   ├── .env.example            # Sample environment configuration (PORT, JWT, MySQL)
 │   ├── package.json
 │   └── package-lock.json
 ├── .github/workflows/
@@ -78,6 +85,7 @@ CampusConnect/
 
 - **Node.js 18+** (CI runs on Node `20`)
 - **npm**
+- **MySQL 8.0** running locally (e.g. `MySQL80` on `127.0.0.1:3306`) or accessible over TCP
 - Any local static HTTP server for `frontend/` (for example VS Code **Live Server** on port `5500`, `npx serve frontend -l 5500`, or `python -m http.server 5500`)
 
 ---
@@ -105,11 +113,20 @@ Edit `backend/.env`:
 PORT=5000
 CLIENT_ORIGIN=http://localhost:5500,http://127.0.0.1:5500
 JWT_SECRET=replace_with_a_secure_random_secret
+
+DB_CLIENT=mysql
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your_mysql_password_here
+MYSQL_DATABASE=campus_connect
 ```
 
 - `PORT`: Express API port (default `5000`).
 - `CLIENT_ORIGIN`: Comma-separated list of allowed frontend origins for CORS.
 - `JWT_SECRET`: Random secret for signing admin JWTs (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Never commit `.env` to Git.
+- `DB_CLIENT`: Database driver (`mysql` by default; `sqlite` for isolated file-based mode).
+- `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`: Connection details for your MySQL server. The `campus_connect` database is created automatically on first startup if your MySQL user has `CREATE DATABASE` privileges.
 
 ### 3. Create an initial admin account
 
@@ -121,7 +138,7 @@ npm run create-admin
 
 Follow the interactive prompts (or pass `--username`, `--email`, and `--password` flags, or set `ADMIN_USERNAME` and `ADMIN_PASSWORD` during first startup).
 
-### 4. Start the backend server
+### 4. Start the backend server & import dataset
 
 From `backend/`:
 
@@ -129,7 +146,13 @@ From `backend/`:
 npm start
 ```
 
-SQLite initializes automatically at `backend/database/campus_connect.db`, runs migrations `001`–`008`, and seeds clubs, logos, BMSCE event venues, and upcoming events. Verify health at `http://localhost:5000/api/health` (`{"status":"ok"}`).
+On first startup with MySQL configured, CampusConnect automatically creates the `campus_connect` schema, runs migrations `001`–`010`, seeds default BMSCE clubs/events, and imports all `2,433` records from `backend/database/club_management_master_dataset.csv`. You can also trigger or re-sync the dataset manually at any time:
+
+```powershell
+npm run import-dataset
+```
+
+Verify health at `http://localhost:5000/api/health` (`{"status":"ok","dbClient":"mysql"}`).
 
 ### 5. Start the frontend
 
@@ -153,8 +176,9 @@ To point the frontend at a non-default backend URL, update `frontend/config.js`,
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Backend health check (`{"status":"ok"}`) |
-| `GET` | `/api/clubs` | List all clubs |
+| `GET` | `/api/health` | Backend health check (`{"status":"ok","dbClient":"mysql"}`) |
+| `GET` | `/api/stats` | Database overview counts and department breakdown |
+| `GET` | `/api/clubs` | List all clubs with coordinator, founded year, event and member counts |
 | `GET` | `/api/clubs/:id` | Get a single club by ID |
 | `GET` | `/api/events` | List events (supports `?club=`, `?category=`, `?status=`) |
 | `GET` | `/api/events/:id` | Get a single event by ID |
@@ -198,4 +222,4 @@ From `backend/`:
 npm test
 ```
 
-All **27 integration tests across 7 suites** create an isolated temporary SQLite database in `os.tmpdir()`, bind an ephemeral Express server on port `0`, verify health/error handling, admin authentication/RBAC/logout revocation, Clubs & Events CRUD, strict validation, student registration constraints, and club rename cascades, and clean up afterwards without touching `backend/database/campus_connect.db`.
+All **29 integration tests across 8 suites** run in isolated test databases (using SQLite in temporary directories by default, or MySQL when `TEST_DB_CLIENT=mysql` is configured), verifying health/error handling, admin authentication/RBAC/logout revocation, Clubs & Events CRUD, strict validation, student registration constraints, club rename cascades, `/api/stats`, and idempotent master dataset import (`club_management_master_dataset.csv`).

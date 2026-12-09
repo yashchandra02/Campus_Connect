@@ -7,12 +7,14 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "import-dataset": "node scripts/import-dataset.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "mysql2": "^3.26.4",
     "sqlite3": "^5.1.7"
   }
 }

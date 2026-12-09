@@ -24,13 +24,16 @@ const clubStatusMessage = document.getElementById("clubStatusMessage");
 const registrationsList = document.getElementById("registrationsList");
 const registrationStatusMessage = document.getElementById("registrationStatusMessage");
 const registrationEventFilter = document.getElementById("registrationEventFilter");
+const registrationSearchInput = document.getElementById("registrationSearchInput");
 const registrationCount = document.getElementById("registrationCount");
+const registrationsPagination = document.getElementById("registrationsPagination");
 
 let events = [];
 let clubs = [];
 let registrations = [];
 let editingEventId = null;
 let editingClubId = null;
+let showAllRegistrations = false;
 
 /* ---------- AUTH & API HELPERS ---------- */
 
@@ -223,8 +226,27 @@ document.getElementById("logoutBtn").addEventListener("click", async function ()
 /* ---------- LOAD ALL DASHBOARD DATA ---------- */
 
 async function loadDashboardData() {
-    await Promise.all([loadClubs(), loadEvents()]);
+    await Promise.all([loadStats(), loadClubs(), loadEvents()]);
     await loadRegistrations();
+}
+
+async function loadStats() {
+    try {
+        const stats = await apiRequest("/stats");
+        const c = stats.counts || {};
+        const setStat = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value ?? "--";
+        };
+        setStat("statClubs", c.clubs);
+        setStat("statEvents", c.events);
+        setStat("statStudents", c.students);
+        setStat("statRegistrations", c.registrations);
+        setStat("statAttended", c.attended);
+        setStat("statDbEngine", String(stats.dbClient || "mysql").toUpperCase());
+    } catch (_) {
+        // Non-critical stats banner
+    }
 }
 
 /* ---------- CLUBS MANAGEMENT ---------- */
@@ -288,6 +310,18 @@ function renderClubs() {
         const description = document.createElement("p");
         description.textContent = club.description;
 
+        const metaFacts = [
+            club.coordinator ? `Coordinator: ${club.coordinator}` : "",
+            club.founded_year ? `Est. ${club.founded_year}` : "",
+            Number(club.member_count) > 0 ? `${club.member_count} Members` : ""
+        ].filter(Boolean);
+        let factsEl = null;
+        if (metaFacts.length) {
+            factsEl = document.createElement("p");
+            factsEl.className = "club-name";
+            factsEl.textContent = metaFacts.join(" · ");
+        }
+
         const actions = document.createElement("div");
         actions.className = "event-actions";
 
@@ -304,7 +338,11 @@ function renderClubs() {
         deleteBtn.addEventListener("click", () => deleteClub(club.id, club.name));
 
         actions.append(editBtn, deleteBtn);
-        card.append(badges, title, description, actions);
+        if (factsEl) {
+            card.append(badges, title, factsEl, description, actions);
+        } else {
+            card.append(badges, title, description, actions);
+        }
         clubsList.appendChild(card);
     });
 }
@@ -323,10 +361,13 @@ document.getElementById("cancelClubBtn").addEventListener("click", () => {
 clubForm.addEventListener("submit", async function (e) {
     e.preventDefault();
 
+    const foundedRaw = document.getElementById("clubFoundedYear").value.trim();
     const clubPayload = {
         name: document.getElementById("clubName").value.trim(),
         category: document.getElementById("clubCategory").value.trim(),
         description: document.getElementById("clubDescription").value.trim(),
+        coordinator: document.getElementById("clubCoordinator").value.trim(),
+        founded_year: foundedRaw ? Number(foundedRaw) : null,
         image: document.getElementById("clubImage").value.trim() || "images/campus-hero.jpg"
     };
 
@@ -368,6 +409,8 @@ function startEditClub(id) {
     document.getElementById("clubName").value = club.name;
     document.getElementById("clubCategory").value = club.category;
     document.getElementById("clubDescription").value = club.description;
+    document.getElementById("clubCoordinator").value = club.coordinator || "";
+    document.getElementById("clubFoundedYear").value = club.founded_year || "";
     document.getElementById("clubImage").value = club.image || "";
 
     document.getElementById("clubFormTitle").textContent = "Edit Club";
@@ -429,6 +472,7 @@ document.getElementById("cancelBtn").addEventListener("click", function () {
 eventForm.addEventListener("submit", async function (e) {
     e.preventDefault();
 
+    const capacityRaw = document.getElementById("eventCapacity").value.trim();
     const eventPayload = {
         title: document.getElementById("eventTitle").value.trim(),
         club: document.getElementById("eventClub").value,
@@ -436,6 +480,7 @@ eventForm.addEventListener("submit", async function (e) {
         date: document.getElementById("eventDate").value,
         time: document.getElementById("eventTime").value,
         location: document.getElementById("eventVenue").value.trim(),
+        capacity: capacityRaw ? Number(capacityRaw) : null,
         status: document.getElementById("eventStatus").value,
         description: document.getElementById("eventDescription").value.trim(),
         rules: document.getElementById("eventRules").value.trim(),
@@ -558,6 +603,7 @@ function editEvent(id) {
     document.getElementById("eventDate").value = event.date || "";
     document.getElementById("eventTime").value = toHtmlTimeValue(event.time);
     document.getElementById("eventVenue").value = event.location || "";
+    document.getElementById("eventCapacity").value = event.capacity || "";
     document.getElementById("eventStatus").value =
         String(event.status || "upcoming").toLowerCase() === "cancelled" ? "cancelled" : "upcoming";
     document.getElementById("eventDescription").value = event.description || "";
@@ -650,12 +696,14 @@ async function loadRegistrations() {
     const eventId = registrationEventFilter.value;
     const query = eventId ? `?event_id=${encodeURIComponent(eventId)}` : "";
     setStatusMessage(registrationStatusMessage, "");
+    showAllRegistrations = false;
 
     try {
         registrations = await apiRequest(`/registrations${query}`);
         renderRegistrations();
     } catch (error) {
         registrationsList.replaceChildren();
+        if (registrationsPagination) registrationsPagination.replaceChildren();
         registrationCount.textContent = "";
         setStatusMessage(
             registrationStatusMessage,
@@ -667,9 +715,31 @@ async function loadRegistrations() {
 
 function renderRegistrations() {
     registrationsList.replaceChildren();
-    registrationCount.textContent = `${registrations.length} registration${registrations.length === 1 ? "" : "s"}`;
+    if (registrationsPagination) registrationsPagination.replaceChildren();
 
-    if (registrations.length === 0) {
+    const searchQuery = registrationSearchInput
+        ? registrationSearchInput.value.trim().toLowerCase()
+        : "";
+
+    const filtered = searchQuery
+        ? registrations.filter(reg =>
+            [
+                reg.student_name,
+                reg.email,
+                reg.student_id,
+                reg.department,
+                reg.event_title,
+                reg.registration_status
+            ]
+                .join(" ")
+                .toLowerCase()
+                .includes(searchQuery)
+        )
+        : registrations;
+
+    registrationCount.textContent = `${filtered.length} registration${filtered.length === 1 ? "" : "s"}`;
+
+    if (filtered.length === 0) {
         const empty = document.createElement("p");
         empty.className = "empty-state";
         empty.textContent = "No registrations found for this selection.";
@@ -677,12 +747,15 @@ function renderRegistrations() {
         return;
     }
 
+    const rowLimit = showAllRegistrations ? filtered.length : 100;
+    const visibleRows = filtered.slice(0, rowLimit);
+
     const table = document.createElement("table");
     table.className = "registrations-table";
 
     const thead = document.createElement("thead");
     const headerRow = document.createElement("tr");
-    ["Student Name", "Email", "Student ID", "Event", "Registered At"].forEach(label => {
+    ["Student Name", "Email", "Student ID", "Dept / Year", "Event", "Status", "Attended", "Recorded"].forEach(label => {
         const th = document.createElement("th");
         th.textContent = label;
         headerRow.appendChild(th);
@@ -690,7 +763,7 @@ function renderRegistrations() {
     thead.appendChild(headerRow);
 
     const tbody = document.createElement("tbody");
-    registrations.forEach(reg => {
+    visibleRows.forEach(reg => {
         const tr = document.createElement("tr");
 
         const tdName = document.createElement("td");
@@ -702,24 +775,62 @@ function renderRegistrations() {
         const tdStudentId = document.createElement("td");
         tdStudentId.textContent = reg.student_id || "—";
 
+        const tdDeptYear = document.createElement("td");
+        const deptPart = reg.department || "";
+        const yearPart = reg.year_of_study ? `Yr ${reg.year_of_study}` : "";
+        tdDeptYear.textContent = [deptPart, yearPart].filter(Boolean).join(" · ") || "—";
+
         const tdEvent = document.createElement("td");
         tdEvent.textContent = reg.event_title
             ? `${reg.event_title} (${reg.event_date || ""})`
             : `Event #${reg.event_id}`;
 
-        const tdCreated = document.createElement("td");
-        tdCreated.textContent = reg.created_at || "—";
+        const tdStatus = document.createElement("td");
+        tdStatus.textContent = reg.registration_status || "Confirmed";
 
-        tr.append(tdName, tdEmail, tdStudentId, tdEvent, tdCreated);
+        const tdAttended = document.createElement("td");
+        tdAttended.textContent = reg.attended === "Yes"
+            ? (reg.check_in_time ? `Yes (${reg.check_in_time})` : "Yes")
+            : (reg.attended || "No");
+
+        const tdCreated = document.createElement("td");
+        tdCreated.textContent = reg.registration_date || reg.created_at || "—";
+
+        tr.append(tdName, tdEmail, tdStudentId, tdDeptYear, tdEvent, tdStatus, tdAttended, tdCreated);
         tbody.appendChild(tr);
     });
 
     table.append(thead, tbody);
     registrationsList.appendChild(table);
+
+    if (registrationsPagination && filtered.length > 100 && !showAllRegistrations) {
+        const note = document.createElement("span");
+        note.textContent = `Showing first 100 of ${filtered.length} rows.`;
+
+        const showAllBtn = document.createElement("button");
+        showAllBtn.type = "button";
+        showAllBtn.className = "secondary-btn";
+        showAllBtn.textContent = `Show All ${filtered.length} Rows`;
+        showAllBtn.addEventListener("click", () => {
+            showAllRegistrations = true;
+            renderRegistrations();
+        });
+
+        registrationsPagination.append(note, showAllBtn);
+    }
 }
 
 registrationEventFilter.addEventListener("change", loadRegistrations);
-document.getElementById("refreshRegistrationsBtn").addEventListener("click", loadRegistrations);
+if (registrationSearchInput) {
+    registrationSearchInput.addEventListener("input", () => {
+        showAllRegistrations = false;
+        renderRegistrations();
+    });
+}
+document.getElementById("refreshRegistrationsBtn").addEventListener("click", () => {
+    loadStats();
+    loadRegistrations();
+});
 
 /* ---------- INITIALISE ADMIN PORTAL ---------- */
 

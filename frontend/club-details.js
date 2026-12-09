@@ -90,6 +90,18 @@ function renderClubDetails(club) {
 
                 <h1>${escapeHTML(club.name)}</h1>
 
+                ${
+                    club.coordinator || club.founded_year || Number(club.member_count) > 0
+                        ? `<p class="club-details-meta">
+                            ${[
+                                club.coordinator ? `Coordinator: <strong>${escapeHTML(club.coordinator)}</strong>` : "",
+                                club.founded_year ? `Founded: <strong>${escapeHTML(club.founded_year)}</strong>` : "",
+                                Number(club.member_count) > 0 ? `Members: <strong>${escapeHTML(club.member_count)}</strong>` : ""
+                            ].filter(Boolean).join(" &nbsp;·&nbsp; ")}
+                           </p>`
+                        : ""
+                }
+
                 <p class="club-details-description">
                     ${escapeHTML(club.description || "No description available.")}
                 </p>

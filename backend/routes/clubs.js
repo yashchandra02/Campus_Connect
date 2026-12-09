@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { all, get, run, withTransaction } = require("../database");
+const { all, get, run, withTransaction, isDuplicateKeyError } = require("../database");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const {
   isPlainObject,
@@ -13,7 +13,7 @@ function validateClubPayload(body) {
     return { error: "Invalid request body" };
   }
 
-  const { name, category, description, image = "" } = body;
+  const { name, category, description, image = "", coordinator = "", founded_year = null } = body;
 
   if (![name, category, description].every(v => typeof v === "string" && v.trim())) {
     return { error: "name, category and description are required" };
@@ -31,20 +31,46 @@ function validateClubPayload(body) {
   if (typeof image !== "string" || !isValidImageReference(image)) {
     return { error: "image must be a valid relative path or http(s) URL" };
   }
+  if (coordinator !== null && coordinator !== undefined && typeof coordinator !== "string") {
+    return { error: "coordinator must be a string" };
+  }
+  const cleanCoordinator = typeof coordinator === "string" ? coordinator.trim() : "";
+  if (cleanCoordinator.length > 120) {
+    return { error: "Coordinator must be 120 characters or fewer" };
+  }
+
+  let parsedFoundedYear = null;
+  if (founded_year !== null && founded_year !== undefined && String(founded_year).trim() !== "") {
+    const yearNum = Number(founded_year);
+    if (!Number.isInteger(yearNum) || yearNum < 1900 || yearNum > 2100) {
+      return { error: "founded_year must be a valid year between 1900 and 2100" };
+    }
+    parsedFoundedYear = yearNum;
+  }
 
   return {
     data: {
       name: name.trim(),
       category: category.trim(),
       description: description.trim(),
+      coordinator: cleanCoordinator,
+      founded_year: parsedFoundedYear,
       image: image.trim()
     }
   };
 }
 
+const CLUB_SELECT = `
+  SELECT
+    c.*,
+    (SELECT COUNT(*) FROM events e WHERE LOWER(e.club) = LOWER(c.name)) AS event_count,
+    (SELECT COUNT(*) FROM club_memberships m WHERE m.club_id = c.id) AS member_count
+  FROM clubs c
+`;
+
 router.get("/", async (_req, res, next) => {
   try {
-    res.json(await all("SELECT * FROM clubs ORDER BY name"));
+    res.json(await all(`${CLUB_SELECT} ORDER BY c.name`));
   } catch (e) {
     next(e);
   }
@@ -57,7 +83,7 @@ router.get("/:id", async (req, res, next) => {
       return res.status(400).json({ error: "Invalid club ID" });
     }
 
-    const club = await get("SELECT * FROM clubs WHERE id = ?", [id]);
+    const club = await get(`${CLUB_SELECT} WHERE c.id = ?`, [id]);
     if (!club) {
       return res.status(404).json({ error: "Club not found" });
     }
@@ -84,13 +110,13 @@ router.post("/", requireAuth, requireAdmin, async (req, res, next) => {
     }
 
     const result = await run(
-      "INSERT INTO clubs(name, category, description, image) VALUES(?, ?, ?, ?)",
-      [data.name, data.category, data.description, data.image]
+      "INSERT INTO clubs(name, category, description, coordinator, founded_year, image) VALUES(?, ?, ?, ?, ?, ?)",
+      [data.name, data.category, data.description, data.coordinator, data.founded_year, data.image]
     );
 
-    res.status(201).json(await get("SELECT * FROM clubs WHERE id = ?", [result.id]));
+    res.status(201).json(await get(`${CLUB_SELECT} WHERE c.id = ?`, [result.id]));
   } catch (e) {
-    if (e.message && e.message.includes("UNIQUE")) {
+    if (isDuplicateKeyError(e)) {
       return res.status(409).json({ error: "Club name already exists" });
     }
     next(e);
@@ -117,6 +143,8 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
       name: req.body.name !== undefined ? req.body.name : existing.name,
       category: req.body.category !== undefined ? req.body.category : existing.category,
       description: req.body.description !== undefined ? req.body.description : existing.description,
+      coordinator: req.body.coordinator !== undefined ? req.body.coordinator : existing.coordinator,
+      founded_year: req.body.founded_year !== undefined ? req.body.founded_year : existing.founded_year,
       image: req.body.image !== undefined ? req.body.image : existing.image
     };
 
@@ -135,8 +163,8 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
 
     await withTransaction(async () => {
       await run(
-        "UPDATE clubs SET name = ?, category = ?, description = ?, image = ? WHERE id = ?",
-        [data.name, data.category, data.description, data.image, id]
+        "UPDATE clubs SET name = ?, category = ?, description = ?, coordinator = ?, founded_year = ?, image = ? WHERE id = ?",
+        [data.name, data.category, data.description, data.coordinator, data.founded_year, data.image, id]
       );
 
       if (existing.name !== data.name) {
@@ -147,9 +175,9 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
       }
     });
 
-    res.json(await get("SELECT * FROM clubs WHERE id = ?", [id]));
+    res.json(await get(`${CLUB_SELECT} WHERE c.id = ?`, [id]));
   } catch (e) {
-    if (e.message && e.message.includes("UNIQUE")) {
+    if (isDuplicateKeyError(e)) {
       return res.status(409).json({ error: "Club name already exists" });
     }
     next(e);

@@ -112,6 +112,12 @@ function renderClubs() {
             e => String(e.club || "").toLowerCase() === String(club.name || "").toLowerCase()
         ).length;
 
+        const clubFacts = [
+            club.coordinator ? `Coord: ${club.coordinator}` : "",
+            club.founded_year ? `Est. ${club.founded_year}` : "",
+            Number(club.member_count) > 0 ? `${club.member_count} Members` : ""
+        ].filter(Boolean);
+
         return `
         <article class="club-card">
             <div class="club-image-wrap">
@@ -139,6 +145,8 @@ function renderClubs() {
                 <h3>${escapeHTML(club.name)}</h3>
 
                 <p>${escapeHTML(club.description)}</p>
+
+                ${clubFacts.length ? `<div class="club-card-facts">${escapeHTML(clubFacts.join(" · "))}</div>` : ""}
 
                 <div class="club-card-actions">
                     <a
@@ -227,10 +235,22 @@ function renderEvents(eventsToRender = events) {
         return;
     }
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     eventGrid.innerHTML = eventsToRender.map(event => {
         const date = formatEventDate(event.date);
         const organiserClub = getClubByName(event.club);
         const isCancelled = String(event.status || "").trim().toLowerCase() === "cancelled";
+        const parsedDate = event.date ? new Date(event.date + "T00:00:00") : null;
+        const isPast = parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate < today;
+        const regCount = Number(event.registration_count) || 0;
+        const capacity = Number(event.capacity) || 0;
+        const capacityLabel = capacity > 0
+            ? `${regCount} / ${capacity} registered`
+            : regCount > 0
+                ? `${regCount} registered`
+                : "";
 
         const clubLink = organiserClub
             ? `club-details.html?id=${encodeURIComponent(organiserClub.id)}`
@@ -246,7 +266,7 @@ function renderEvents(eventsToRender = events) {
                     >
 
                     <span class="event-type">
-                        ${isCancelled ? "CANCELLED · " : ""}${escapeHTML(event.category || "Event")}
+                        ${isCancelled ? "CANCELLED · " : isPast ? "COMPLETED · " : ""}${escapeHTML(event.category || "Event")}
                     </span>
 
                     <div class="event-date-badge">
@@ -265,6 +285,7 @@ function renderEvents(eventsToRender = events) {
                     <div class="event-meta">
                         <span>◷ ${escapeHTML(event.time || "Time TBA")}</span>
                         <span>⌖ ${escapeHTML(event.location || "Location TBA")}</span>
+                        ${capacityLabel ? `<span>👥 ${escapeHTML(capacityLabel)}</span>` : ""}
                     </div>
 
                     <div class="event-card-actions">
@@ -349,10 +370,14 @@ function filterEvents() {
             String(event.category || "").toLowerCase() === String(selectedCategory).toLowerCase();
 
         const eventDate = new Date(event.date + "T00:00:00");
+        const isValidEventDate = !Number.isNaN(eventDate.getTime());
 
-        const matchesDate =
-            selectedDate !== "upcoming" ||
-            (!Number.isNaN(eventDate.getTime()) && eventDate >= today);
+        let matchesDate = true;
+        if (selectedDate === "upcoming") {
+            matchesDate = isValidEventDate && eventDate >= today;
+        } else if (selectedDate === "past") {
+            matchesDate = isValidEventDate && eventDate < today;
+        }
 
         return matchesSearch && matchesClub && matchesCategory && matchesDate;
     });

@@ -228,6 +228,23 @@ async function renderEventDetailsPage() {
                             </span>
                         </div>
 
+                        ${
+                            selectedEvent.capacity || Number(selectedEvent.registration_count) > 0 || Number(selectedEvent.attendance_count) > 0
+                                ? `
+                                    <div class="event-meta-item">
+                                        <strong>Participation</strong>
+                                        <span>
+                                            ${escapeHTML(
+                                                selectedEvent.capacity
+                                                    ? `${selectedEvent.registration_count || 0} / ${selectedEvent.capacity} registered`
+                                                    : `${selectedEvent.registration_count || 0} registered`
+                                            )}${Number(selectedEvent.attendance_count) > 0 ? ` · ${selectedEvent.attendance_count} attended` : ""}
+                                        </span>
+                                    </div>
+                                `
+                                : ""
+                        }
+
                     </div>
 
                     ${
@@ -345,6 +362,34 @@ async function renderEventDetailsPage() {
                                                 maxlength="50"
                                                 required
                                             >
+                                        </div>
+
+                                        <div class="registration-field">
+                                            <label for="student-department">
+                                                Department (optional)
+                                            </label>
+
+                                            <input
+                                                type="text"
+                                                id="student-department"
+                                                name="department"
+                                                placeholder="e.g. CSE, IT, ECE, Mechanical"
+                                                maxlength="80"
+                                            >
+                                        </div>
+
+                                        <div class="registration-field">
+                                            <label for="student-year">
+                                                Year of Study (optional)
+                                            </label>
+
+                                            <select id="student-year" name="year_of_study">
+                                                <option value="">Select year (optional)</option>
+                                                <option value="1">1st Year</option>
+                                                <option value="2">2nd Year</option>
+                                                <option value="3">3rd Year</option>
+                                                <option value="4">4th Year</option>
+                                            </select>
                                         </div>
 
                                         <button
@@ -508,6 +553,12 @@ function setupRegistrationForm(selectedEvent) {
             ? studentIdInput.value.trim().toUpperCase()
             : "";
 
+        const departmentInput = document.getElementById("student-department");
+        const department = departmentInput ? departmentInput.value.trim() : "";
+
+        const yearInput = document.getElementById("student-year");
+        const yearOfStudy = yearInput && yearInput.value ? Number(yearInput.value) : null;
+
         if (!studentName || !email || !studentId) {
             message.textContent = "Please fill in all fields.";
             message.style.color = "#ff8585";
@@ -532,7 +583,9 @@ function setupRegistrationForm(selectedEvent) {
                         event_id: eventId,
                         student_name: studentName,
                         email: email,
-                        student_id: studentId
+                        student_id: studentId,
+                        department: department,
+                        year_of_study: yearOfStudy
                     })
                 }
             );

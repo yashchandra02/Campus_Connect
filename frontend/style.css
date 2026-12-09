@@ -601,6 +601,46 @@ button:disabled {
     color: var(--muted);
 }
 
+.admin-stats-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.stat-tile {
+    background: linear-gradient(165deg, #1e2229 0%, #171a20 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.stat-tile strong {
+    font-size: 1.35rem;
+    color: var(--accent);
+    line-height: 1.2;
+}
+
+.stat-tile span {
+    font-size: 0.72rem;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.registrations-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
 @media (max-width: 650px) {
     .page-heading,
     .topbar {

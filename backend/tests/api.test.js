@@ -757,4 +757,44 @@ describe("CampusConnect Backend API", () => {
       assert.equal((await api(`/api/clubs/${clubId}`, { method: "DELETE", token: adminToken })).status, 200);
     });
   });
+
+  describe("Dataset Importer & Stats API", () => {
+    it("GET /api/stats returns database counts and engine metadata", async () => {
+      const res = await api("/api/stats");
+      assert.equal(res.status, 200);
+      assert.ok(res.data.dbClient);
+      assert.equal(typeof res.data.counts.clubs, "number");
+      assert.equal(typeof res.data.counts.events, "number");
+      assert.equal(typeof res.data.counts.registrations, "number");
+    });
+
+    it("imports club_management_master_dataset.csv idempotently without duplicates", async () => {
+      const { importMasterDataset, DEFAULT_DATASET_CSV_PATH } = require("../services/datasetImporter");
+      assert.equal(fs.existsSync(DEFAULT_DATASET_CSV_PATH), true);
+
+      const beforeStats = await api("/api/stats");
+      assert.equal(beforeStats.status, 200);
+
+      const firstRun = await importMasterDataset();
+      assert.equal(firstRun.clubsUpserted, 15);
+      assert.equal(firstRun.eventsUpserted, 40);
+      assert.equal(firstRun.studentsUpserted, 483);
+      assert.equal(firstRun.membershipsUpserted, 598);
+      assert.equal(firstRun.registrationsUpserted, 2433);
+
+      const secondRun = await importMasterDataset();
+      assert.equal(secondRun.registrationsUpserted, 2433);
+
+      const statsRes = await api("/api/stats");
+      assert.equal(statsRes.status, 200);
+      assert.equal(statsRes.data.counts.clubs, beforeStats.data.counts.clubs + 15);
+      assert.equal(statsRes.data.counts.events, beforeStats.data.counts.events + 40);
+      assert.equal(statsRes.data.counts.students, 483);
+      assert.equal(statsRes.data.counts.memberships, 598);
+
+      const regRes = await api("/api/registrations", { token: adminToken });
+      assert.equal(regRes.status, 200);
+      assert.ok(regRes.data.length >= 2433);
+    });
+  });
 });

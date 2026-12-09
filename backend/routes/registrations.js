@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { all, get, run, withTransaction } = require("../database");
+const { all, get, run, withTransaction, isDuplicateKeyError } = require("../database");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const {
   isPlainObject,
@@ -20,7 +20,9 @@ router.post("/", async (req, res, next) => {
       event_id,
       student_name,
       email,
-      student_id
+      student_id,
+      department = "",
+      year_of_study = null
     } = req.body;
 
     const eventId = parsePositiveIntId(event_id);
@@ -52,8 +54,26 @@ router.post("/", async (req, res, next) => {
       });
     }
 
+    const cleanDepartment = typeof department === "string" ? department.trim() : "";
+    if (cleanDepartment.length > 80) {
+      return res.status(400).json({
+        error: "department must be 80 characters or fewer"
+      });
+    }
+
+    let parsedYear = null;
+    if (year_of_study !== null && year_of_study !== undefined && String(year_of_study).trim() !== "") {
+      const y = Number(year_of_study);
+      if (!Number.isInteger(y) || y < 1 || y > 6) {
+        return res.status(400).json({
+          error: "year_of_study must be an integer between 1 and 6"
+        });
+      }
+      parsedYear = y;
+    }
+
     const event = await get(
-      "SELECT id, date, status FROM events WHERE id = ?",
+      "SELECT id, date, status, capacity FROM events WHERE id = ?",
       [eventId]
     );
 
@@ -115,15 +135,28 @@ router.post("/", async (req, res, next) => {
         return { conflict: conflictMessage };
       }
 
+      if (event.capacity !== null && Number(event.capacity) > 0) {
+        const capRow = await get(
+          "SELECT COUNT(*) AS count FROM registrations WHERE event_id = ? AND registration_status <> 'Walk-in'",
+          [eventId]
+        );
+        if (capRow && capRow.count >= Number(event.capacity)) {
+          return { conflict: "This event has reached full capacity" };
+        }
+      }
+
       const result = await run(
         `INSERT INTO registrations
-         (event_id, student_name, email, student_id)
-         VALUES (?, ?, ?, ?)`,
+         (event_id, student_name, email, student_id, department, year_of_study, registration_status, registration_date)
+         VALUES (?, ?, ?, ?, ?, ?, 'Confirmed', ?)`,
         [
           eventId,
           student_name.trim(),
           normalizedEmail,
-          normalizedStudentId
+          normalizedStudentId,
+          cleanDepartment,
+          parsedYear,
+          today
         ]
       );
 
@@ -141,8 +174,11 @@ router.post("/", async (req, res, next) => {
       message: "Registration successful"
     });
   } catch (e) {
-    if (e.message && e.message.includes("UNIQUE")) {
-      const isUsnConflict = e.message.includes("idx_registrations_event_student_id");
+    if (isDuplicateKeyError(e)) {
+      const msg = String(e.message || "");
+      const isUsnConflict =
+        msg.includes("idx_registrations_event_student_id") ||
+        msg.includes("uq_registrations_event_student_id");
       return res.status(409).json({
         error: isUsnConflict
           ? "This USN is already registered for this event"
@@ -159,10 +195,20 @@ router.get("/", requireAuth, requireAdmin, async (req, res, next) => {
     const baseSelect = `
       SELECT
         r.id,
+        r.record_id,
         r.event_id,
         r.student_name,
         r.email,
         r.student_id,
+        r.department,
+        r.year_of_study,
+        r.registration_code,
+        r.registration_status,
+        r.registration_date,
+        r.days_before_event,
+        r.attendance_id,
+        r.attended,
+        r.check_in_time,
         r.created_at,
         e.title AS event_title,
         e.date AS event_date,

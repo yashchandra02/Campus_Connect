@@ -162,6 +162,14 @@
     line-height: 1.8;
 }
 
+.club-card-facts {
+    margin-top: 8px;
+    color: #9ba3b0;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+}
+
 /* Club card action links */
 
 .club-card-actions {

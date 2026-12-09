@@ -1,13 +1,47 @@
-const sqlite3 = require("sqlite3").verbose();
+const { AsyncLocalStorage } = require("node:async_hooks");
 const fs = require("fs");
 const path = require("path");
+const mysql = require("mysql2/promise");
+const sqlite3 = require("sqlite3").verbose();
 const { hashPassword } = require("./utils/auth");
 
 const DEFAULT_DB_PATH = path.join(__dirname, "database", "campus_connect.db");
+const DEFAULT_MYSQL_HOST = "127.0.0.1";
+const DEFAULT_MYSQL_PORT = 3306;
+const DEFAULT_MYSQL_USER = "root";
+const DEFAULT_MYSQL_DATABASE = "campus_connect";
 
+const txStorage = new AsyncLocalStorage();
+
+let activeClient = null;
 let activeDbPath = null;
-let db = null;
+let sqliteDb = null;
+let mysqlPool = null;
+let activeMysqlConfig = null;
 let txQueue = Promise.resolve();
+
+function resolveClient(options = {}) {
+  if (options.client) {
+    return String(options.client).trim().toLowerCase();
+  }
+  if (options.dbPath) {
+    return "sqlite";
+  }
+  const envClient = typeof process.env.DB_CLIENT === "string"
+    ? process.env.DB_CLIENT.trim().toLowerCase()
+    : "";
+  if (envClient === "mysql" || envClient === "sqlite") {
+    return envClient;
+  }
+  if (process.env.NODE_ENV === "test") {
+    return process.env.TEST_DB_CLIENT === "mysql" ? "mysql" : "sqlite";
+  }
+  return "mysql";
+}
+
+function getClient() {
+  return activeClient || resolveClient();
+}
 
 function resolveDbPath(customPath) {
   if (customPath) {
@@ -19,52 +53,162 @@ function resolveDbPath(customPath) {
   return DEFAULT_DB_PATH;
 }
 
-function getDb() {
+function resolveMysqlConfig(options = {}) {
+  const portRaw = Number(options.port || process.env.MYSQL_PORT || DEFAULT_MYSQL_PORT);
+  return {
+    host: (options.host || process.env.MYSQL_HOST || DEFAULT_MYSQL_HOST).trim(),
+    port: Number.isInteger(portRaw) && portRaw > 0 ? portRaw : DEFAULT_MYSQL_PORT,
+    user: (options.user || process.env.MYSQL_USER || DEFAULT_MYSQL_USER).trim(),
+    password: options.password !== undefined
+      ? String(options.password)
+      : (process.env.MYSQL_PASSWORD !== undefined ? String(process.env.MYSQL_PASSWORD) : ""),
+    database: (options.database || process.env.MYSQL_DATABASE || DEFAULT_MYSQL_DATABASE).trim()
+  };
+}
+
+function assertSafeIdentifier(name, label) {
+  if (!/^[A-Za-z0-9_]+$/.test(name)) {
+    throw new Error(`Invalid ${label} "${name}": only letters, digits, and underscores are allowed`);
+  }
+  return name;
+}
+
+function getSqliteDb() {
   const targetPath = resolveDbPath();
-  if (!db || activeDbPath !== targetPath) {
-    if (db) {
-      db.close();
+  if (!sqliteDb || activeDbPath !== targetPath) {
+    if (sqliteDb) {
+      sqliteDb.close();
     }
     if (targetPath !== ":memory:") {
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     }
     activeDbPath = targetPath;
-    db = new sqlite3.Database(targetPath);
+    sqliteDb = new sqlite3.Database(targetPath);
   }
-  return db;
+  return sqliteDb;
 }
 
-function openDatabaseAt(targetPath) {
-  if (db && activeDbPath === targetPath) {
-    return Promise.resolve(db);
+function openSqliteAt(targetPath) {
+  if (sqliteDb && activeDbPath === targetPath && activeClient === "sqlite") {
+    return Promise.resolve(sqliteDb);
   }
 
   return closeDatabase().then(() => {
     if (targetPath !== ":memory:") {
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     }
+    activeClient = "sqlite";
     activeDbPath = targetPath;
-    db = new sqlite3.Database(targetPath);
-    return db;
+    sqliteDb = new sqlite3.Database(targetPath);
+    return sqliteDb;
   });
 }
 
-function closeDatabase() {
-  return new Promise((resolve, reject) => {
-    if (!db) {
-      activeDbPath = null;
-      return resolve();
+async function openMysqlPool(options = {}) {
+  const cfg = resolveMysqlConfig(options);
+  assertSafeIdentifier(cfg.database, "MYSQL_DATABASE");
+
+  if (
+    mysqlPool &&
+    activeClient === "mysql" &&
+    activeMysqlConfig &&
+    activeMysqlConfig.host === cfg.host &&
+    activeMysqlConfig.port === cfg.port &&
+    activeMysqlConfig.user === cfg.user &&
+    activeMysqlConfig.password === cfg.password &&
+    activeMysqlConfig.database === cfg.database
+  ) {
+    return mysqlPool;
+  }
+
+  await closeDatabase();
+
+  let setupConn;
+  try {
+    setupConn = await mysql.createConnection({
+      host: cfg.host,
+      port: cfg.port,
+      user: cfg.user,
+      password: cfg.password,
+      connectTimeout: 8000
+    });
+    await setupConn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${cfg.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+  } finally {
+    if (setupConn) {
+      await setupConn.end().catch(() => {});
     }
-    const closing = db;
-    db = null;
-    activeDbPath = null;
-    closing.close(err => (err ? reject(err) : resolve()));
+  }
+
+  mysqlPool = mysql.createPool({
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: cfg.database,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    charset: "utf8mb4",
+    dateStrings: true
   });
+
+  // Verify pool connectivity immediately
+  const conn = await mysqlPool.getConnection();
+  conn.release();
+
+  activeClient = "mysql";
+  activeMysqlConfig = cfg;
+  activeDbPath = `mysql://${cfg.user}@${cfg.host}:${cfg.port}/${cfg.database}`;
+  return mysqlPool;
+}
+
+function getMysqlPool() {
+  if (!mysqlPool) {
+    throw new Error("MySQL connection pool is not initialized. Call initializeDatabase() first.");
+  }
+  return mysqlPool;
+}
+
+async function closeDatabase() {
+  if (mysqlPool) {
+    const closingPool = mysqlPool;
+    mysqlPool = null;
+    activeMysqlConfig = null;
+    await closingPool.end();
+  }
+
+  if (sqliteDb) {
+    await new Promise((resolve, reject) => {
+      const closing = sqliteDb;
+      sqliteDb = null;
+      closing.close(err => (err ? reject(err) : resolve()));
+    });
+  }
+
+  activeDbPath = null;
+  activeClient = null;
+}
+
+function normalizeSqlParams(params) {
+  return params.map(v => (v === undefined ? null : v));
 }
 
 function run(sql, params = []) {
+  const client = getClient();
+  const cleanParams = normalizeSqlParams(params);
+
+  if (client === "mysql") {
+    const executor = txStorage.getStore() || getMysqlPool();
+    return executor.query(sql, cleanParams).then(([result]) => ({
+      id: result && result.insertId ? result.insertId : 0,
+      changes: result && result.affectedRows ? result.affectedRows : 0
+    }));
+  }
+
   return new Promise((resolve, reject) => {
-    getDb().run(sql, params, function (err) {
+    getSqliteDb().run(sql, cleanParams, function (err) {
       if (err) reject(err);
       else resolve({ id: this.lastID, changes: this.changes });
     });
@@ -72,21 +216,57 @@ function run(sql, params = []) {
 }
 
 function all(sql, params = []) {
+  const client = getClient();
+  const cleanParams = normalizeSqlParams(params);
+
+  if (client === "mysql") {
+    const executor = txStorage.getStore() || getMysqlPool();
+    return executor.query(sql, cleanParams).then(([rows]) => rows);
+  }
+
   return new Promise((resolve, reject) => {
-    getDb().all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
+    getSqliteDb().all(sql, cleanParams, (err, rows) => (err ? reject(err) : resolve(rows)));
   });
 }
 
 function get(sql, params = []) {
+  const client = getClient();
+  const cleanParams = normalizeSqlParams(params);
+
+  if (client === "mysql") {
+    const executor = txStorage.getStore() || getMysqlPool();
+    return executor.query(sql, cleanParams).then(([rows]) => rows[0]);
+  }
+
   return new Promise((resolve, reject) => {
-    getDb().get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
+    getSqliteDb().get(sql, cleanParams, (err, row) => (err ? reject(err) : resolve(row)));
   });
 }
 
 /**
- * Execute an async callback inside a serialized SQLite transaction.
+ * Execute an async callback inside a database transaction (MySQL connection-scoped via ALS, SQLite serialized).
  */
-function withTransaction(work) {
+async function withTransaction(work) {
+  if (getClient() === "mysql") {
+    const existingConn = txStorage.getStore();
+    if (existingConn) {
+      return work();
+    }
+
+    const conn = await getMysqlPool().getConnection();
+    await conn.beginTransaction();
+    try {
+      const result = await txStorage.run(conn, work);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
   const next = txQueue.then(async () => {
     await run("BEGIN IMMEDIATE TRANSACTION");
     try {
@@ -94,11 +274,7 @@ function withTransaction(work) {
       await run("COMMIT");
       return result;
     } catch (err) {
-      try {
-        await run("ROLLBACK");
-      } catch (_) {
-        // Ignore rollback error if transaction was already closed
-      }
+      await run("ROLLBACK").catch(() => {});
       throw err;
     }
   });
@@ -107,10 +283,87 @@ function withTransaction(work) {
   return next;
 }
 
+function isDuplicateKeyError(err) {
+  if (!err) return false;
+  if (err.code === "ER_DUP_ENTRY" || err.errno === 1062) return true;
+  if (err.code === "SQLITE_CONSTRAINT" && err.message && err.message.includes("UNIQUE")) return true;
+  return Boolean(err.message && (err.message.includes("UNIQUE") || err.message.includes("Duplicate entry")));
+}
+
+async function columnExists(tableName, columnName) {
+  if (getClient() === "mysql") {
+    const row = await get(
+      `SELECT COLUMN_NAME AS name
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      [tableName, columnName]
+    );
+    return Boolean(row);
+  }
+  const cols = await all(`PRAGMA table_info(${tableName})`);
+  return cols.some(col => col.name === columnName);
+}
+
+async function indexExists(tableName, indexName) {
+  if (getClient() === "mysql") {
+    const row = await get(
+      `SELECT INDEX_NAME AS name
+       FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+      [tableName, indexName]
+    );
+    return Boolean(row);
+  }
+  const row = await get(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+    [indexName]
+  );
+  return Boolean(row);
+}
+
 const MIGRATIONS = [
   {
     id: "001_initial_schema",
     up: async () => {
+      if (getClient() === "mysql") {
+        await run(`CREATE TABLE IF NOT EXISTS clubs (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          name VARCHAR(100) NOT NULL,
+          category VARCHAR(60) NOT NULL,
+          description TEXT NOT NULL,
+          image VARCHAR(500) NOT NULL DEFAULT '',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_clubs_name (name)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+        await run(`CREATE TABLE IF NOT EXISTS events (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          title VARCHAR(150) NOT NULL,
+          club VARCHAR(100) NOT NULL,
+          category VARCHAR(60) NOT NULL DEFAULT '',
+          date VARCHAR(20) NOT NULL,
+          time VARCHAR(40) NOT NULL,
+          location VARCHAR(150) NOT NULL,
+          description TEXT NOT NULL,
+          rules TEXT NOT NULL,
+          link VARCHAR(500) NOT NULL DEFAULT '',
+          image VARCHAR(500) NOT NULL DEFAULT '',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+        await run(`CREATE TABLE IF NOT EXISTS registrations (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          event_id INT NOT NULL,
+          student_name VARCHAR(120) NOT NULL,
+          email VARCHAR(190) NOT NULL,
+          student_id VARCHAR(50) NULL DEFAULT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_registrations_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+          UNIQUE KEY uq_registrations_event_email (event_id, email)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+        return;
+      }
+
       await run(`CREATE TABLE IF NOT EXISTS clubs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
@@ -150,10 +403,36 @@ const MIGRATIONS = [
   {
     id: "002_event_status_and_admin_auth",
     up: async () => {
-      const eventColumns = await all("PRAGMA table_info(events)");
-      const hasStatus = eventColumns.some(col => col.name === "status");
+      const hasStatus = await columnExists("events", "status");
       if (!hasStatus) {
-        await run("ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'upcoming'");
+        if (getClient() === "mysql") {
+          await run("ALTER TABLE events ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'upcoming'");
+        } else {
+          await run("ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'upcoming'");
+        }
+      }
+
+      if (getClient() === "mysql") {
+        await run(`CREATE TABLE IF NOT EXISTS admin_users (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          username VARCHAR(100) NOT NULL,
+          email VARCHAR(190) NULL,
+          password_hash VARCHAR(255) NOT NULL,
+          role VARCHAR(40) NOT NULL DEFAULT 'admin',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_admin_users_username (username),
+          UNIQUE KEY uq_admin_users_email (email)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+        await run(`CREATE TABLE IF NOT EXISTS admin_sessions (
+          jti VARCHAR(64) PRIMARY KEY,
+          admin_id INT NOT NULL,
+          expires_at BIGINT NOT NULL,
+          revoked TINYINT(1) NOT NULL DEFAULT 0,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_admin_sessions_user FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+        return;
       }
 
       await run(`CREATE TABLE IF NOT EXISTS admin_users (
@@ -252,8 +531,6 @@ const MIGRATIONS = [
   {
     id: "006_add_bmsce_clubs_and_events",
     up: async () => {
-      // On a fresh database, seedInitialData() seeds all 8 clubs and 12 events.
-      // Only upgrade databases that already had pre-existing clubs.
       const clubCount = await get("SELECT COUNT(*) AS count FROM clubs");
       if (clubCount.count === 0) {
         return;
@@ -442,6 +719,39 @@ const MIGRATIONS = [
   {
     id: "009_unique_event_student_id",
     up: async () => {
+      if (getClient() === "mysql") {
+        // Deduplicate on non-empty student_id while keeping the earliest registration id
+        const dupRows = await all(`
+          SELECT r.id
+          FROM registrations r
+          JOIN (
+            SELECT event_id, UPPER(TRIM(student_id)) AS norm_sid, MIN(id) AS keep_id
+            FROM registrations
+            WHERE student_id IS NOT NULL AND TRIM(student_id) <> ''
+            GROUP BY event_id, UPPER(TRIM(student_id))
+          ) k ON k.event_id = r.event_id AND k.norm_sid = UPPER(TRIM(r.student_id))
+          WHERE r.student_id IS NOT NULL AND TRIM(r.student_id) <> '' AND r.id <> k.keep_id
+        `);
+        for (const dup of dupRows) {
+          await run("DELETE FROM registrations WHERE id = ?", [dup.id]);
+        }
+
+        await run(`
+          UPDATE registrations
+          SET student_id = CASE
+            WHEN student_id IS NULL OR TRIM(student_id) = '' THEN NULL
+            ELSE UPPER(TRIM(student_id))
+          END
+        `);
+
+        if (!(await indexExists("registrations", "uq_registrations_event_student_id"))) {
+          await run(
+            "CREATE UNIQUE INDEX uq_registrations_event_student_id ON registrations (event_id, student_id)"
+          );
+        }
+        return;
+      }
+
       await run(`
         DELETE FROM registrations
         WHERE TRIM(student_id) <> ''
@@ -471,14 +781,129 @@ const MIGRATIONS = [
         ON registrations (event_id, LOWER(TRIM(email)))
       `);
     }
+  },
+  {
+    id: "010_dataset_integration_schema",
+    up: async () => {
+      const isMysql = getClient() === "mysql";
+
+      if (!(await columnExists("clubs", "club_code"))) {
+        await run(isMysql
+          ? "ALTER TABLE clubs ADD COLUMN club_code VARCHAR(32) NULL UNIQUE AFTER id"
+          : "ALTER TABLE clubs ADD COLUMN club_code TEXT");
+      }
+      if (!(await columnExists("clubs", "coordinator"))) {
+        await run(isMysql
+          ? "ALTER TABLE clubs ADD COLUMN coordinator VARCHAR(120) NOT NULL DEFAULT '' AFTER description"
+          : "ALTER TABLE clubs ADD COLUMN coordinator TEXT NOT NULL DEFAULT ''");
+      }
+      if (!(await columnExists("clubs", "founded_year"))) {
+        await run(isMysql
+          ? "ALTER TABLE clubs ADD COLUMN founded_year INT NULL AFTER coordinator"
+          : "ALTER TABLE clubs ADD COLUMN founded_year INTEGER");
+      }
+      if (!isMysql && !(await indexExists("clubs", "idx_clubs_club_code"))) {
+        await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_clubs_club_code ON clubs (club_code) WHERE club_code IS NOT NULL");
+      }
+
+      if (!(await columnExists("events", "event_code"))) {
+        await run(isMysql
+          ? "ALTER TABLE events ADD COLUMN event_code VARCHAR(32) NULL UNIQUE AFTER id"
+          : "ALTER TABLE events ADD COLUMN event_code TEXT");
+      }
+      if (!(await columnExists("events", "capacity"))) {
+        await run(isMysql
+          ? "ALTER TABLE events ADD COLUMN capacity INT NULL AFTER location"
+          : "ALTER TABLE events ADD COLUMN capacity INTEGER");
+      }
+      if (!isMysql && !(await indexExists("events", "idx_events_event_code"))) {
+        await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_events_event_code ON events (event_code) WHERE event_code IS NOT NULL");
+      }
+
+      const regColumns = [
+        ["record_id", isMysql ? "VARCHAR(32) NULL UNIQUE AFTER id" : "TEXT"],
+        ["department", isMysql ? "VARCHAR(80) NOT NULL DEFAULT '' AFTER student_id" : "TEXT NOT NULL DEFAULT ''"],
+        ["year_of_study", isMysql ? "INT NULL AFTER department" : "INTEGER"],
+        ["registration_code", isMysql ? "VARCHAR(32) NULL AFTER year_of_study" : "TEXT"],
+        ["registration_status", isMysql ? "VARCHAR(30) NOT NULL DEFAULT 'Confirmed' AFTER registration_code" : "TEXT NOT NULL DEFAULT 'Confirmed'"],
+        ["registration_date", isMysql ? "VARCHAR(20) NULL AFTER registration_status" : "TEXT"],
+        ["days_before_event", isMysql ? "INT NULL AFTER registration_date" : "INTEGER"],
+        ["attendance_id", isMysql ? "VARCHAR(32) NULL AFTER days_before_event" : "TEXT"],
+        ["attended", isMysql ? "VARCHAR(10) NOT NULL DEFAULT 'No' AFTER attendance_id" : "TEXT NOT NULL DEFAULT 'No'"],
+        ["check_in_time", isMysql ? "VARCHAR(20) NULL AFTER attended" : "TEXT"]
+      ];
+      for (const [col, def] of regColumns) {
+        if (!(await columnExists("registrations", col))) {
+          await run(`ALTER TABLE registrations ADD COLUMN ${col} ${def}`);
+        }
+      }
+      if (!isMysql && !(await indexExists("registrations", "idx_registrations_record_id"))) {
+        await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_record_id ON registrations (record_id) WHERE record_id IS NOT NULL");
+      }
+
+      if (isMysql) {
+        await run(`CREATE TABLE IF NOT EXISTS students (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          student_id VARCHAR(40) NOT NULL,
+          name VARCHAR(120) NOT NULL,
+          email VARCHAR(190) NOT NULL,
+          department VARCHAR(80) NOT NULL DEFAULT '',
+          year_of_study INT NULL,
+          total_clubs INT NOT NULL DEFAULT 0,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_students_student_id (student_id),
+          UNIQUE KEY uq_students_email (email)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+        await run(`CREATE TABLE IF NOT EXISTS club_memberships (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          student_id VARCHAR(40) NOT NULL,
+          club_id INT NOT NULL,
+          member_role VARCHAR(40) NOT NULL DEFAULT 'Member',
+          join_date VARCHAR(20) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_club_membership (student_id, club_id),
+          CONSTRAINT fk_memberships_club FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      } else {
+        await run(`CREATE TABLE IF NOT EXISTS students (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          student_id TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          email TEXT NOT NULL UNIQUE,
+          department TEXT NOT NULL DEFAULT '',
+          year_of_study INTEGER,
+          total_clubs INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`);
+
+        await run(`CREATE TABLE IF NOT EXISTS club_memberships (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          student_id TEXT NOT NULL,
+          club_id INTEGER NOT NULL,
+          member_role TEXT NOT NULL DEFAULT 'Member',
+          join_date TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+          UNIQUE(student_id, club_id)
+        )`);
+      }
+    }
   }
 ];
 
 async function runMigrations() {
-  await run(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    id TEXT PRIMARY KEY,
-    applied_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`);
+  if (getClient() === "mysql") {
+    await run(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      id VARCHAR(120) PRIMARY KEY,
+      applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  } else {
+    await run(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      applied_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`);
+  }
 
   const appliedRows = await all("SELECT id FROM schema_migrations");
   const appliedIds = new Set(appliedRows.map(r => r.id));
@@ -488,16 +913,13 @@ async function runMigrations() {
       continue;
     }
 
-    await withTransaction(async () => {
-      await migration.up();
-      await run("INSERT INTO schema_migrations (id) VALUES (?)", [migration.id]);
-    });
+    await migration.up();
+    await run("INSERT INTO schema_migrations(id) VALUES(?)", [migration.id]);
   }
 }
 
 async function seedInitialData() {
   const clubCount = await get("SELECT COUNT(*) AS count FROM clubs");
-
   if (clubCount.count === 0) {
     const clubs = [
       [
@@ -551,15 +973,11 @@ async function seedInitialData() {
     ];
 
     for (const c of clubs) {
-      await run(
-        "INSERT INTO clubs(name, category, description, image) VALUES(?, ?, ?, ?)",
-        c
-      );
+      await run("INSERT INTO clubs(name, category, description, image) VALUES(?, ?, ?, ?)", c);
     }
   }
 
   const eventCount = await get("SELECT COUNT(*) AS count FROM events");
-
   if (eventCount.count === 0) {
     const events = [
       [
@@ -731,15 +1149,13 @@ async function seedInitialData() {
 
 async function createAdminUser({ username, email = null, password, role = "admin" }) {
   const cleanUsername = typeof username === "string" ? username.trim() : "";
-  const cleanEmail = typeof email === "string" && email.trim()
-    ? email.trim().toLowerCase()
-    : null;
+  const cleanEmail = typeof email === "string" && email.trim() ? email.trim() : null;
 
-  if (!cleanUsername || cleanUsername.length < 3) {
-    throw new Error("Username must be at least 3 characters");
+  if (!cleanUsername) {
+    throw new Error("Username is required");
   }
-  if (!["admin", "viewer"].includes(role)) {
-    throw new Error("Role must be 'admin' or 'viewer'");
+  if (typeof password !== "string" || password.length < 8) {
+    throw new Error("Password must be at least 8 characters long");
   }
 
   const passwordHash = await hashPassword(password);
@@ -781,11 +1197,16 @@ async function bootstrapEnvAdminIfConfigured() {
 }
 
 async function initializeDatabase(options = {}) {
-  const targetPath = resolveDbPath(options.dbPath);
-  await openDatabaseAt(targetPath);
+  const client = resolveClient(options);
 
-  await run("PRAGMA foreign_keys = ON");
-  await run("PRAGMA busy_timeout = 5000");
+  if (client === "mysql") {
+    await openMysqlPool(options);
+  } else {
+    const targetPath = resolveDbPath(options.dbPath);
+    await openSqliteAt(targetPath);
+    await run("PRAGMA foreign_keys = ON");
+    await run("PRAGMA busy_timeout = 5000");
+  }
 
   await runMigrations();
 
@@ -793,18 +1214,29 @@ async function initializeDatabase(options = {}) {
     await seedInitialData();
   }
 
+  if (
+    !options.skipSeed &&
+    !options.skipDataset &&
+    process.env.NODE_ENV !== "test" &&
+    process.env.SKIP_DATASET_IMPORT !== "1"
+  ) {
+    const { importMasterDatasetIfEmpty } = require("./services/datasetImporter");
+    await importMasterDatasetIfEmpty();
+  }
+
   await bootstrapEnvAdminIfConfigured();
 }
 
 module.exports = {
-  get db() {
-    return getDb();
-  },
-  getDbPath: () => activeDbPath || resolveDbPath(),
+  getClient,
+  getDbPath: () => activeDbPath || (getClient() === "mysql"
+    ? `mysql://${resolveMysqlConfig().user}@${resolveMysqlConfig().host}:${resolveMysqlConfig().port}/${resolveMysqlConfig().database}`
+    : resolveDbPath()),
   run,
   all,
   get,
   withTransaction,
+  isDuplicateKeyError,
   initializeDatabase,
   closeDatabase,
   createAdminUser

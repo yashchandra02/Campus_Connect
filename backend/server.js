@@ -5,7 +5,8 @@ const authRouter = require("./routes/auth");
 const clubsRouter = require("./routes/clubs");
 const eventsRouter = require("./routes/events");
 const registrationsRouter = require("./routes/registrations");
-const { initializeDatabase } = require("./database");
+const statsRouter = require("./routes/stats");
+const { initializeDatabase, getClient } = require("./database");
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "http://localhost:5500",
@@ -52,12 +53,13 @@ function createApp() {
     res.json({ name: "Campus Connect API", status: "running", version: "1.0.0" });
   });
 
-  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/health", (_req, res) => res.json({ status: "ok", dbClient: getClient() }));
 
   app.use("/api/auth", authRouter);
   app.use("/api/clubs", clubsRouter);
   app.use("/api/events", eventsRouter);
   app.use("/api/registrations", registrationsRouter);
+  app.use("/api/stats", statsRouter);
 
   app.use((_req, res) => res.status(404).json({ error: "Endpoint not found" }));
 
@@ -81,7 +83,12 @@ if (require.main === module) {
       app.listen(PORT, () => console.log(`Campus Connect API running on port ${PORT}`));
     })
     .catch(err => {
-      console.error("Database initialization failed:", err);
+      console.error("Database initialization failed:", err.message || err);
+      if (err && (err.code === "ER_ACCESS_DENIED_ERROR" || err.code === "ECONNREFUSED" || err.code === "ENOTFOUND")) {
+        console.error(
+          "Hint: Verify DB_CLIENT, MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE in backend/.env."
+        );
+      }
       process.exit(1);
     });
 }

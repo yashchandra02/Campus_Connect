@@ -69,6 +69,15 @@
             <button type="button" class="tab-btn" data-tab="registrationsSection">Registrations</button>
         </nav>
 
+        <section id="adminStatsStrip" class="container admin-stats-strip" aria-label="Database overview">
+            <div class="stat-tile"><strong id="statClubs">--</strong><span>Clubs</span></div>
+            <div class="stat-tile"><strong id="statEvents">--</strong><span>Events</span></div>
+            <div class="stat-tile"><strong id="statStudents">--</strong><span>Students</span></div>
+            <div class="stat-tile"><strong id="statRegistrations">--</strong><span>Registrations</span></div>
+            <div class="stat-tile"><strong id="statAttended">--</strong><span>Attended</span></div>
+            <div class="stat-tile"><strong id="statDbEngine">--</strong><span>Database</span></div>
+        </section>
+
         <main class="container">
             <!-- Events Management -->
             <section id="eventsSection" class="admin-section">
@@ -112,11 +121,20 @@
                         <label for="eventVenue">Venue / Location</label>
                         <input id="eventVenue" type="text" maxlength="150" required>
 
-                        <label for="eventStatus">Status</label>
-                        <select id="eventStatus">
-                            <option value="upcoming">Upcoming</option>
-                            <option value="cancelled">Cancelled</option>
-                        </select>
+                        <div class="form-row">
+                            <div>
+                                <label for="eventStatus">Status</label>
+                                <select id="eventStatus">
+                                    <option value="upcoming">Upcoming</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="eventCapacity">Capacity (optional)</label>
+                                <input id="eventCapacity" type="number" min="1" max="50000"
+                                       placeholder="e.g. 200">
+                            </div>
+                        </div>
 
                         <label for="eventDescription">Description</label>
                         <textarea id="eventDescription" rows="3" maxlength="2000"
@@ -176,6 +194,19 @@
                         <textarea id="clubDescription" rows="3" maxlength="1000"
                                   required></textarea>
 
+                        <div class="form-row">
+                            <div>
+                                <label for="clubCoordinator">Coordinator (optional)</label>
+                                <input id="clubCoordinator" type="text" maxlength="120"
+                                       placeholder="e.g. Prof. Suresh Kumar">
+                            </div>
+                            <div>
+                                <label for="clubFoundedYear">Founded Year (optional)</label>
+                                <input id="clubFoundedYear" type="number" min="1900" max="2100"
+                                       placeholder="e.g. 2018">
+                            </div>
+                        </div>
+
                         <label for="clubImage">Image Path or URL (optional)</label>
                         <input id="clubImage" type="text"
                                placeholder="images/campus-hero.jpg">
@@ -215,6 +246,11 @@
                             <option value="">All Events</option>
                         </select>
                     </div>
+                    <div class="filter-bar-inner">
+                        <label for="registrationSearchInput">Search Student / USN / Dept</label>
+                        <input id="registrationSearchInput" type="search"
+                               placeholder="Search name, USN, email, or department...">
+                    </div>
                     <p id="registrationCount" class="registration-count" aria-live="polite"></p>
                 </div>
 
@@ -222,6 +258,7 @@
                    aria-live="polite"></p>
 
                 <div id="registrationsList" class="registrations-wrap"></div>
+                <div id="registrationsPagination" class="registrations-pagination"></div>
             </section>
         </main>
     </section>

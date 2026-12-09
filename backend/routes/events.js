@@ -80,6 +80,15 @@ async function validateEventPayload(body) {
     return { error: "status must be 'upcoming' or 'cancelled'" };
   }
 
+  let capacity = null;
+  if (body.capacity !== undefined && body.capacity !== null && String(body.capacity).trim() !== "") {
+    const parsedCap = Number(body.capacity);
+    if (!Number.isInteger(parsedCap) || parsedCap < 1 || parsedCap > 50000) {
+      return { error: "capacity must be an integer between 1 and 50000" };
+    }
+    capacity = parsedCap;
+  }
+
   const matchingClub = await get(
     "SELECT id, name FROM clubs WHERE LOWER(name) = LOWER(?)",
     [clubInput]
@@ -96,6 +105,7 @@ async function validateEventPayload(body) {
       date,
       time,
       location,
+      capacity,
       description,
       rules,
       link,
@@ -105,20 +115,29 @@ async function validateEventPayload(body) {
   };
 }
 
+const EVENT_SELECT = `
+  SELECT
+    e.*,
+    (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.registration_status <> 'Walk-in') AS registration_count,
+    (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.attended = 'Yes') AS attendance_count,
+    (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS participant_count
+  FROM events e
+`;
+
 router.get("/", async (req, res, next) => {
   try {
     const { club, category, status } = req.query;
-    let sql = "SELECT * FROM events";
+    let sql = EVENT_SELECT;
     const params = [];
     const conditions = [];
 
     if (typeof club === "string" && club.trim()) {
-      conditions.push("LOWER(club) = LOWER(?)");
+      conditions.push("LOWER(e.club) = LOWER(?)");
       params.push(club.trim());
     }
 
     if (typeof category === "string" && category.trim()) {
-      conditions.push("LOWER(category) = LOWER(?)");
+      conditions.push("LOWER(e.category) = LOWER(?)");
       params.push(category.trim());
     }
 
@@ -127,7 +146,7 @@ router.get("/", async (req, res, next) => {
       if (!normalizedStatus) {
         return res.status(400).json({ error: "Invalid status filter" });
       }
-      conditions.push("status = ?");
+      conditions.push("e.status = ?");
       params.push(normalizedStatus);
     }
 
@@ -135,7 +154,7 @@ router.get("/", async (req, res, next) => {
       sql += " WHERE " + conditions.join(" AND ");
     }
 
-    sql += " ORDER BY date, time";
+    sql += " ORDER BY e.date, e.time, e.id";
     res.json(await all(sql, params));
   } catch (e) {
     next(e);
@@ -149,7 +168,7 @@ router.get("/:id", async (req, res, next) => {
       return res.status(400).json({ error: "Invalid event ID" });
     }
 
-    const event = await get("SELECT * FROM events WHERE id = ?", [id]);
+    const event = await get(`${EVENT_SELECT} WHERE e.id = ?`, [id]);
     if (!event) {
       return res.status(404).json({ error: "Event not found" });
     }
@@ -169,8 +188,8 @@ router.post("/", requireAuth, requireAdmin, async (req, res, next) => {
 
     const result = await run(
       `INSERT INTO events
-       (title, club, category, date, time, location, description, rules, link, image, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (title, club, category, date, time, location, capacity, description, rules, link, image, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.title,
         data.club,
@@ -178,6 +197,7 @@ router.post("/", requireAuth, requireAdmin, async (req, res, next) => {
         data.date,
         data.time,
         data.location,
+        data.capacity,
         data.description,
         data.rules,
         data.link,
@@ -186,7 +206,7 @@ router.post("/", requireAuth, requireAdmin, async (req, res, next) => {
       ]
     );
 
-    res.status(201).json(await get("SELECT * FROM events WHERE id = ?", [result.id]));
+    res.status(201).json(await get(`${EVENT_SELECT} WHERE e.id = ?`, [result.id]));
   } catch (e) {
     next(e);
   }
@@ -215,6 +235,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
       date: req.body.date !== undefined ? req.body.date : existing.date,
       time: req.body.time !== undefined ? req.body.time : existing.time,
       location: req.body.location !== undefined ? req.body.location : existing.location,
+      capacity: req.body.capacity !== undefined ? req.body.capacity : existing.capacity,
       description: req.body.description !== undefined ? req.body.description : existing.description,
       rules: req.body.rules !== undefined ? req.body.rules : existing.rules,
       link: req.body.link !== undefined ? req.body.link : existing.link,
@@ -229,7 +250,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
 
     await run(
       `UPDATE events
-       SET title = ?, club = ?, category = ?, date = ?, time = ?, location = ?,
+       SET title = ?, club = ?, category = ?, date = ?, time = ?, location = ?, capacity = ?,
            description = ?, rules = ?, link = ?, image = ?, status = ?
        WHERE id = ?`,
       [
@@ -239,6 +260,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
         data.date,
         data.time,
         data.location,
+        data.capacity,
         data.description,
         data.rules,
         data.link,
@@ -248,7 +270,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
       ]
     );
 
-    res.json(await get("SELECT * FROM events WHERE id = ?", [id]));
+    res.json(await get(`${EVENT_SELECT} WHERE e.id = ?`, [id]));
   } catch (e) {
     next(e);
   }
