@@ -6,11 +6,23 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 // Isolate test environment before loading backend modules
+const isMysqlTest = process.env.TEST_DB_CLIENT === "mysql";
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "campusconnect-test-"));
 const testDbPath = path.join(tempDir, "test_campus_connect.db");
+const mysqlTestDbName = `campus_connect_test_${crypto.randomBytes(4).toString("hex")}`;
 
 process.env.NODE_ENV = "test";
-process.env.DB_PATH = testDbPath;
+if (isMysqlTest) {
+  process.env.DB_CLIENT = "mysql";
+  process.env.MYSQL_DATABASE = mysqlTestDbName;
+  process.env.MYSQL_HOST = process.env.MYSQL_HOST || "127.0.0.1";
+  process.env.MYSQL_PORT = process.env.MYSQL_PORT || "3306";
+  process.env.MYSQL_USER = process.env.MYSQL_USER || "root";
+  process.env.MYSQL_PASSWORD = process.env.MYSQL_PASSWORD !== undefined ? process.env.MYSQL_PASSWORD : "";
+} else {
+  process.env.DB_CLIENT = "sqlite";
+  process.env.DB_PATH = testDbPath;
+}
 process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
 
 const { app } = require("../server");
@@ -78,9 +90,12 @@ async function api(route, options = {}) {
 
 describe("CampusConnect Backend API", () => {
   before(async () => {
-    await initializeDatabase({ dbPath: testDbPath });
+    const initOpts = isMysqlTest
+      ? { client: "mysql", database: mysqlTestDbName, skipDataset: true }
+      : { dbPath: testDbPath };
+    await initializeDatabase(initOpts);
     // Verify idempotent re-initialization does not fail or duplicate seed data
-    await initializeDatabase({ dbPath: testDbPath });
+    await initializeDatabase(initOpts);
 
     await createAdminUser({ ...testAdminCreds, role: "admin" });
     await createAdminUser({ ...testViewerCreds, role: "viewer" });
@@ -117,6 +132,9 @@ describe("CampusConnect Backend API", () => {
   after(async () => {
     if (server) {
       await new Promise(resolve => server.close(resolve));
+    }
+    if (isMysqlTest) {
+      await run(`DROP DATABASE IF EXISTS \`${mysqlTestDbName}\``).catch(() => {});
     }
     await closeDatabase();
     fs.rmSync(tempDir, { recursive: true, force: true });

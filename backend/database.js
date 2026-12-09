@@ -123,6 +123,11 @@ async function openMysqlPool(options = {}) {
 
   await closeDatabase();
 
+  const allowPublicKeyRetrieval =
+    process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL !== undefined
+      ? process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === "true"
+      : ["127.0.0.1", "localhost", "::1"].includes(cfg.host.toLowerCase());
+
   let setupConn;
   try {
     setupConn = await mysql.createConnection({
@@ -130,6 +135,7 @@ async function openMysqlPool(options = {}) {
       port: cfg.port,
       user: cfg.user,
       password: cfg.password,
+      allowPublicKeyRetrieval,
       connectTimeout: 8000
     });
     await setupConn.query(
@@ -147,6 +153,7 @@ async function openMysqlPool(options = {}) {
     user: cfg.user,
     password: cfg.password,
     database: cfg.database,
+    allowPublicKeyRetrieval,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
