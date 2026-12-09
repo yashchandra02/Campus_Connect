@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { all, get, run } = require("../database");
+const { all, get, run, withTransaction } = require("../database");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const {
   isPlainObject,
@@ -83,26 +83,70 @@ router.post("/", async (req, res, next) => {
       });
     }
 
-    const result = await run(
-      `INSERT INTO registrations
-       (event_id, student_name, email, student_id)
-       VALUES (?, ?, ?, ?)`,
-      [
-        eventId,
-        student_name.trim(),
-        trimmedEmail.toLowerCase(),
-        student_id.trim()
-      ]
-    );
+    const normalizedEmail = trimmedEmail.toLowerCase();
+    const normalizedStudentId = student_id.trim().toUpperCase();
+
+    const outcome = await withTransaction(async () => {
+      const existing = await all(
+        `SELECT email, student_id
+         FROM registrations
+         WHERE event_id = ?
+           AND (LOWER(TRIM(email)) = ? OR UPPER(TRIM(student_id)) = ?)`,
+        [eventId, normalizedEmail, normalizedStudentId]
+      );
+
+      if (existing.length > 0) {
+        const emailMatches = existing.some(
+          row => String(row.email || "").trim().toLowerCase() === normalizedEmail
+        );
+        const usnMatches = existing.some(
+          row => String(row.student_id || "").trim().toUpperCase() === normalizedStudentId
+        );
+
+        let conflictMessage = "You are already registered for this event";
+        if (emailMatches && usnMatches) {
+          conflictMessage = "A student with this email and USN is already registered for this event";
+        } else if (emailMatches) {
+          conflictMessage = "This email is already registered for this event";
+        } else if (usnMatches) {
+          conflictMessage = "This USN is already registered for this event";
+        }
+
+        return { conflict: conflictMessage };
+      }
+
+      const result = await run(
+        `INSERT INTO registrations
+         (event_id, student_name, email, student_id)
+         VALUES (?, ?, ?, ?)`,
+        [
+          eventId,
+          student_name.trim(),
+          normalizedEmail,
+          normalizedStudentId
+        ]
+      );
+
+      return { id: result.id };
+    });
+
+    if (outcome.conflict) {
+      return res.status(409).json({
+        error: outcome.conflict
+      });
+    }
 
     res.status(201).json({
-      id: result.id,
+      id: outcome.id,
       message: "Registration successful"
     });
   } catch (e) {
     if (e.message && e.message.includes("UNIQUE")) {
+      const isUsnConflict = e.message.includes("idx_registrations_event_student_id");
       return res.status(409).json({
-        error: "This email is already registered for the event"
+        error: isUsnConflict
+          ? "This USN is already registered for this event"
+          : "This email or USN is already registered for this event"
       });
     }
     next(e);

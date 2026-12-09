@@ -438,6 +438,39 @@ const MIGRATIONS = [
         );
       }
     }
+  },
+  {
+    id: "009_unique_event_student_id",
+    up: async () => {
+      await run(`
+        DELETE FROM registrations
+        WHERE TRIM(student_id) <> ''
+          AND id NOT IN (
+            SELECT MIN(id)
+            FROM registrations
+            WHERE TRIM(student_id) <> ''
+            GROUP BY event_id, UPPER(TRIM(student_id))
+          )
+      `);
+
+      await run(`
+        UPDATE registrations
+        SET student_id = UPPER(TRIM(student_id))
+        WHERE TRIM(student_id) <> ''
+          AND student_id <> UPPER(TRIM(student_id))
+      `);
+
+      await run(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_event_student_id
+        ON registrations (event_id, UPPER(TRIM(student_id)))
+        WHERE TRIM(student_id) <> ''
+      `);
+
+      await run(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_event_email
+        ON registrations (event_id, LOWER(TRIM(email)))
+      `);
+    }
   }
 ];
 

@@ -521,8 +521,9 @@ describe("CampusConnect Backend API", () => {
       assert.ok(listRes.data.some(r => r.email === "alice@college.edu" && r.student_id === "1BM23CS001"));
     });
 
-    it("rejects duplicate registration with 409", async () => {
-      const dupRes = await api("/api/registrations", {
+    it("rejects duplicate registration by email or USN for the same event with 409, while allowing another event", async () => {
+      // Same email and same USN
+      const dupBoth = await api("/api/registrations", {
         method: "POST",
         body: {
           event_id: upcomingEventId,
@@ -531,7 +532,58 @@ describe("CampusConnect Backend API", () => {
           student_id: "1BM23CS001"
         }
       });
-      assert.equal(dupRes.status, 409);
+      assert.equal(dupBoth.status, 409);
+
+      // Same email with a different USN
+      const dupEmail = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Alice Alt USN",
+          email: "ALICE@college.edu",
+          student_id: "1BM23CS999"
+        }
+      });
+      assert.equal(dupEmail.status, 409);
+
+      // Different email with the same USN (case-insensitive)
+      const dupUsn = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: upcomingEventId,
+          student_name: "Alice Alt Email",
+          email: "alice.second@college.edu",
+          student_id: "1bm23cs001"
+        }
+      });
+      assert.equal(dupUsn.status, 409);
+
+      // Same email and USN can still register for a different upcoming event
+      const otherEventRes = await api("/api/events", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          title: "Second Open Registration Event",
+          club: "CodeCraft",
+          category: "Workshop",
+          date: offsetDateDays(9),
+          time: "14:00",
+          location: "Lab 2",
+          description: "Second upcoming test event."
+        }
+      });
+      assert.equal(otherEventRes.status, 201);
+
+      const crossEventReg = await api("/api/registrations", {
+        method: "POST",
+        body: {
+          event_id: otherEventRes.data.id,
+          student_name: "Alice Student",
+          email: "alice@college.edu",
+          student_id: "1BM23CS001"
+        }
+      });
+      assert.equal(crossEventReg.status, 201);
     });
 
     it("rejects missing student name, missing student_id, invalid email, invalid event ID, non-existent event, and invalid student ID", async () => {

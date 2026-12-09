@@ -334,14 +334,14 @@ async function renderEventDetailsPage() {
 
                                         <div class="registration-field">
                                             <label for="student-id">
-                                                Student ID
+                                                Student ID / USN
                                             </label>
 
                                             <input
                                                 type="text"
                                                 id="student-id"
                                                 name="student_id"
-                                                placeholder="Enter your student ID (e.g. 1BM23CS001)"
+                                                placeholder="Enter your USN (e.g. 1BM23CS001)"
                                                 maxlength="50"
                                                 required
                                             >
@@ -364,8 +364,16 @@ async function renderEventDetailsPage() {
                                     </form>
 
                                     <p class="event-registration-note">
-                                        Your registration details will be stored for this event.
+                                        Each student email and USN can register once per event.
                                     </p>
+
+                                    <div
+                                        id="registration-success-card"
+                                        class="registration-success-card"
+                                        hidden
+                                        role="status"
+                                        aria-live="polite"
+                                    ></div>
                                 `
                         }
 
@@ -376,7 +384,7 @@ async function renderEventDetailsPage() {
         `;
 
         if (!registrationClosed) {
-            setupRegistrationForm(eventId);
+            setupRegistrationForm(selectedEvent);
         }
 
         console.log(
@@ -408,10 +416,79 @@ async function renderEventDetailsPage() {
 
 /* ---------- EVENT REGISTRATION ---------- */
 
-function setupRegistrationForm(eventId) {
+function showRegistrationSuccessCard(form, noteEl, successCard, selectedEvent, student) {
+    if (!successCard) return;
+
+    const eventDateText = formatEventDate(selectedEvent.date);
+    const eventLocation = selectedEvent.location || "BMSCE Campus";
+
+    form.hidden = true;
+    if (noteEl) noteEl.hidden = true;
+
+    successCard.innerHTML = `
+        <div class="registration-success-badge-wrap" aria-hidden="true">
+            <span class="registration-sparkle s1"></span>
+            <span class="registration-sparkle s2"></span>
+            <span class="registration-sparkle s3"></span>
+            <span class="registration-sparkle s4"></span>
+            <span class="registration-sparkle s5"></span>
+            <span class="registration-sparkle s6"></span>
+            <div class="registration-success-ring">
+                <svg class="registration-success-check" viewBox="0 0 32 32">
+                    <path d="M7 16.5 L13.5 23 L25.5 10"></path>
+                </svg>
+            </div>
+        </div>
+
+        <p class="registration-success-eyebrow">REGISTRATION CONFIRMED</p>
+        <h3 class="registration-success-title">
+            Thanks for registering, ${escapeHTML(student.studentName)}!
+        </h3>
+        <p class="registration-success-copy">
+            You're all set for <strong>${escapeHTML(selectedEvent.title)}</strong> on
+            ${escapeHTML(eventDateText)} at ${escapeHTML(eventLocation)}.
+            Best of luck — bring your curiosity and have a great time!
+        </p>
+
+        <div class="registration-success-meta">
+            <span class="registration-success-pill">
+                <strong>USN:</strong> ${escapeHTML(student.studentId)}
+            </span>
+            <span class="registration-success-pill">
+                <strong>Email:</strong> ${escapeHTML(student.email)}
+            </span>
+        </div>
+
+        <button type="button" class="registration-success-reset" id="register-another-btn">
+            Register Another Participant
+        </button>
+    `;
+
+    successCard.hidden = false;
+    successCard.classList.remove("is-visible");
+    void successCard.offsetWidth;
+    successCard.classList.add("is-visible");
+
+    const resetBtn = document.getElementById("register-another-btn");
+    if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+            successCard.hidden = true;
+            successCard.classList.remove("is-visible");
+            form.hidden = false;
+            if (noteEl) noteEl.hidden = false;
+            const messageEl = document.getElementById("registration-message");
+            if (messageEl) messageEl.textContent = "";
+        });
+    }
+}
+
+function setupRegistrationForm(selectedEvent) {
+    const eventId = selectedEvent.id;
     const form = document.getElementById("event-registration-form");
     const message = document.getElementById("registration-message");
     const submitButton = document.getElementById("registration-submit");
+    const successCard = document.getElementById("registration-success-card");
+    const noteEl = document.querySelector(".event-registration-note");
 
     if (!form || !message || !submitButton) return;
 
@@ -427,7 +504,9 @@ function setupRegistrationForm(eventId) {
             .value.trim();
 
         const studentIdInput = document.getElementById("student-id");
-        const studentId = studentIdInput ? studentIdInput.value.trim() : "";
+        const studentId = studentIdInput
+            ? studentIdInput.value.trim().toUpperCase()
+            : "";
 
         if (!studentName || !email || !studentId) {
             message.textContent = "Please fill in all fields.";
@@ -472,6 +551,12 @@ function setupRegistrationForm(eventId) {
             message.style.color = "#70d69b";
 
             form.reset();
+
+            showRegistrationSuccessCard(form, noteEl, successCard, selectedEvent, {
+                studentName,
+                email: email.toLowerCase(),
+                studentId
+            });
 
         } catch (error) {
             console.error("Registration error:", error);
