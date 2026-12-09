@@ -226,10 +226,14 @@ function renderEvents(eventsToRender = events) {
     }
 
     if (eventsToRender.length === 0) {
+        const activeDateFilter = document.getElementById("date-filter")?.value || "upcoming";
+        const emptyHint = activeDateFilter === "upcoming"
+            ? "No upcoming events match your selection. Switch the date filter to Completed / Past or Any Date to view historical events."
+            : "No events match your search. Try changing your filters.";
         eventGrid.innerHTML = `
             <div class="event-empty no-events-message">
                 <h3>No matching events</h3>
-                <p>No events match your search. Try changing your filters.</p>
+                <p>${escapeHTML(emptyHint)}</p>
             </div>
         `;
         return;
@@ -345,7 +349,7 @@ function filterEvents() {
 
     const selectedClub = clubFilter ? clubFilter.value : "all";
     const selectedCategory = categoryFilter ? categoryFilter.value : "all";
-    const selectedDate = dateFilter ? dateFilter.value : "all";
+    const selectedDate = dateFilter ? dateFilter.value : "upcoming";
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -410,11 +414,12 @@ function setupEventFilters() {
     }
 
     if (clearButton) {
-        clearButton.addEventListener("click", () => {
+        clearButton.addEventListener("click", event => {
+            event.preventDefault();
             if (searchInput) searchInput.value = "";
             if (clubFilter) clubFilter.value = "all";
             if (categoryFilter) categoryFilter.value = "all";
-            if (dateFilter) dateFilter.value = "all";
+            if (dateFilter) dateFilter.value = "upcoming";
 
             filterEvents();
         });
@@ -518,12 +523,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderClubs();
     populateCategoryFilter();
-    renderEvents();
     setupEventFilters();
+
+    const dateFilter = document.getElementById("date-filter");
+    if (dateFilter) {
+        dateFilter.value = "upcoming";
+    }
+    filterEvents();
 
     const eventStat = document.getElementById("event-stat");
 
     if (eventStat) {
-        eventStat.textContent = String(events.length).padStart(2, "0");
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const upcomingCount = events.filter(ev => {
+            const d = new Date(ev.date + "T00:00:00");
+            const notCancelled = String(ev.status || "").trim().toLowerCase() !== "cancelled";
+            return notCancelled && !Number.isNaN(d.getTime()) && d >= today;
+        }).length;
+        eventStat.textContent = String(upcomingCount).padStart(2, "0");
     }
 });
