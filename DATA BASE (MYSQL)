@@ -1,0 +1,226 @@
+CREATE DATABASE IF NOT EXISTS club_management;
+
+USE club_management;
+USE club_management;
+
+SHOW TABLES;
+SELECT COUNT(*) AS total_records
+FROM staging_data;
+SELECT *
+FROM staging_data
+LIMIT 10;
+USE club_management;
+
+-- 1. STUDENTS TABLE
+CREATE TABLE students (
+    student_id VARCHAR(10) PRIMARY KEY,
+    student_name VARCHAR(100),
+    student_email VARCHAR(120),
+    student_department VARCHAR(50),
+    student_year INT,
+    student_total_clubs INT
+);
+
+-- 2. CLUBS TABLE
+CREATE TABLE clubs (
+    club_id VARCHAR(10) PRIMARY KEY,
+    club_name VARCHAR(100),
+    club_category VARCHAR(50),
+    club_description TEXT,
+    club_coordinator VARCHAR(100),
+    club_founded_year INT
+);
+
+-- 3. EVENTS TABLE
+CREATE TABLE events (
+    event_id VARCHAR(10) PRIMARY KEY,
+    event_name VARCHAR(150),
+    event_category VARCHAR(50),
+    event_date DATE,
+    venue VARCHAR(100),
+    capacity INT,
+    organizer_club_id VARCHAR(10),
+    FOREIGN KEY (organizer_club_id)
+        REFERENCES clubs(club_id)
+);
+
+-- 4. EVENT PARTICIPATION TABLE
+CREATE TABLE event_participation (
+    record_id VARCHAR(15) PRIMARY KEY,
+    student_id VARCHAR(10),
+    event_id VARCHAR(10),
+    is_member_of_organizing_club VARCHAR(5),
+    member_role VARCHAR(30),
+    member_join_date DATE,
+    registered VARCHAR(5),
+    registration_id VARCHAR(15) UNIQUE,
+    registration_date DATE,
+    registration_status VARCHAR(30),
+    days_before_event_registered INT,
+    attendance_id VARCHAR(15) UNIQUE,
+    attended VARCHAR(5),
+    check_in_time TIME,
+
+    FOREIGN KEY (student_id)
+        REFERENCES students(student_id),
+
+    FOREIGN KEY (event_id)
+        REFERENCES events(event_id)
+);
+INSERT INTO students
+SELECT DISTINCT
+    student_id,
+    student_name,
+    student_email,
+    student_department,
+    student_year,
+    student_total_clubs
+FROM staging_data;
+INSERT INTO clubs
+SELECT DISTINCT
+    organizer_club_id,
+    organizer_club_name,
+    club_category,
+    club_description,
+    club_coordinator,
+    club_founded_year
+FROM staging_data;
+INSERT INTO events
+SELECT DISTINCT
+    event_id,
+    event_name,
+    event_category,
+    event_date,
+    venue,
+    capacity,
+    organizer_club_id
+FROM staging_data;
+INSERT INTO event_participation
+SELECT
+    record_id,
+    student_id,
+    event_id,
+    is_member_of_organizing_club,
+    member_role,
+    member_join_date,
+    registered,
+    registration_id,
+    registration_date,
+    registration_status,
+    days_before_event_registered,
+    attendance_id,
+    attended,
+    check_in_time
+FROM staging_data;
+USE club_management;
+
+SELECT COUNT(*) AS total_students
+FROM students;
+
+SELECT COUNT(*) AS total_clubs
+FROM clubs;
+
+SELECT COUNT(*) AS total_events
+FROM events;
+
+SELECT COUNT(*) AS total_records
+FROM event_participation;
+SELECT * FROM students;
+SELECT * FROM clubs;
+SELECT * FROM events;
+SELECT student_department,
+       COUNT(*) AS total_students
+FROM students
+GROUP BY student_department;
+SELECT e.event_id,
+       e.event_name,
+       e.event_category,
+       e.event_date,
+       e.venue,
+       c.club_name
+FROM events e
+JOIN clubs c
+ON e.organizer_club_id = c.club_id;
+SELECT s.student_name,
+       e.event_name,
+       p.registration_date,
+       p.registration_status
+FROM event_participation p
+JOIN students s
+ON p.student_id = s.student_id
+JOIN events e
+ON p.event_id = e.event_id
+WHERE p.registered = 'Yes';
+SELECT s.student_name,
+       e.event_name,
+       p.attended,
+       p.check_in_time
+FROM event_participation p
+JOIN students s
+ON p.student_id = s.student_id
+JOIN events e
+ON p.event_id = e.event_id
+WHERE p.attended = 'Yes';
+SELECT e.event_name,
+       COUNT(p.registration_id) AS total_registrations
+FROM events e
+LEFT JOIN event_participation p
+ON e.event_id = p.event_id
+GROUP BY e.event_id, e.event_name;
+SELECT e.event_name,
+       COUNT(p.registration_id) AS total_registrations
+FROM events e
+LEFT JOIN event_participation p
+ON e.event_id = p.event_id
+GROUP BY e.event_id, e.event_name
+ORDER BY total_registrations DESC;
+SELECT s.student_name,
+       s.student_department,
+       p.member_role
+FROM students s
+JOIN event_participation p
+ON s.student_id = p.student_id
+WHERE p.is_member_of_organizing_club = 'Yes';
+SELECT
+    COUNT(CASE WHEN attended = 'Yes' THEN 1 END)
+    * 100.0 / COUNT(*) AS attendance_percentage
+FROM event_participation;
+SELECT e.event_name,
+       e.capacity,
+       COUNT(p.registration_id) AS registrations,
+       e.capacity - COUNT(p.registration_id)
+       AS remaining_capacity
+FROM events e
+LEFT JOIN event_participation p
+ON e.event_id = p.event_id
+GROUP BY e.event_id, e.event_name, e.capacity;
+SELECT event_category,
+       COUNT(*) AS total_events
+FROM events
+GROUP BY event_category;
+SELECT *
+FROM students
+WHERE student_total_clubs > 1;
+CREATE VIEW event_details AS
+SELECT
+    e.event_id,
+    e.event_name,
+    e.event_category,
+    e.event_date,
+    e.venue,
+    c.club_name
+FROM events e
+JOIN clubs c
+ON e.organizer_club_id = c.club_id;
+SELECT * FROM event_details;
+SHOW TABLES;
+
+SELECT * FROM students LIMIT 10;
+
+SELECT * FROM clubs;
+
+SELECT * FROM events;
+
+SELECT * FROM event_participation LIMIT 10;
+
+SELECT * FROM event_details;
