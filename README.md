@@ -11,7 +11,7 @@
 - **BMSCE Campus Identity:** Features an HD hero landmark of BMSCE's **B. S. Narayan Platinum Jubilee Academic (PJA) Block**, **8 active campus clubs** (*BMSCE ACM*, *BMSCE IEEE*, *BMSCE Robotics Club*, *Protocol BMSCE*, *CodeCraft*, *Creative Canvas*, *Echo Music Society*, and *Impact Collective*) with official and custom SVG logos, and **12 upcoming events** mapped to real BMSCE venues (PJA Block, PG Block, Bull Temple Seminar Hall 1, Indoor Stadium, etc.).
 - **Live Search & Multi-Criteria Filtering:** Filter events in real time by keyword, organising club, category, and date window (*Today*, *This Week*, *This Month*) without page reloads.
 - **Animated Page Transitions (`page-transition.js`):** Smooth editorial curtain transitions (`"Opening Club Profile"` and `"Opening Event Registration"`) with upward arrival reveals, `bfcache` (`pageshow`) reset support, and `prefers-reduced-motion` accessibility.
-- **Validated Student Registration:** Enforces compulsory `student_id` (e.g., `1BM23CS001`), valid email formatting, duplicate signup prevention (`HTTP 409`), and automatic locking on past or cancelled events.
+- **Validated Student Registration & Email Confirmation:** Enforces compulsory `student_id` (e.g., `1BM23CS001`), valid email formatting, duplicate signup prevention (`HTTP 409`), automatic locking on past or cancelled events, and automatic confirmation emails via `nodemailer` (SMTP or Ethereal dev preview).
 
 ### Admin Portal (`frontend/index.html`)
 - **Protected Authentication:** Salted `crypto.scrypt` password verification (`timingSafeEqual`) issuing revocable HS256 JWT sessions tracked in SQLite (`admin_sessions`).
@@ -53,7 +53,8 @@ CampusConnect/
 │   ├── database/
 │   │   └── club_management_master_dataset.csv  # 2,433-row club, event & attendance dataset
 │   ├── services/
-│   │   └── datasetImporter.js  # Transactional CSV parser & idempotent dataset importer
+│   │   ├── datasetImporter.js  # Transactional CSV parser & idempotent dataset importer
+│   │   └── emailService.js     # Confirmation email builder & Nodemailer SMTP/Ethereal transport
 │   ├── middleware/
 │   │   └── auth.js             # Bearer JWT & active admin_sessions verification middleware
 │   ├── routes/
@@ -120,6 +121,14 @@ MYSQL_PORT=3306
 MYSQL_USER=root
 MYSQL_PASSWORD=your_mysql_password_here
 MYSQL_DATABASE=campus_connect
+
+# Optional SMTP email confirmations
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=CampusConnect BMSCE <no-reply@campusconnect.edu>
 ```
 
 - `PORT`: Express API port (default `5000`).
@@ -127,6 +136,7 @@ MYSQL_DATABASE=campus_connect
 - `JWT_SECRET`: Random secret for signing admin JWTs (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Never commit `.env` to Git.
 - `DB_CLIENT`: Database driver (`mysql` by default; `sqlite` for isolated file-based mode).
 - `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`: Connection details for your MySQL server. The `campus_connect` database is created automatically on first startup if your MySQL user has `CREATE DATABASE` privileges.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`: Optional SMTP credentials (such as Gmail App Password or Outlook SMTP) for sending real confirmation emails to registered students. When left blank outside tests, CampusConnect automatically generates an Ethereal Email preview URL without blocking registration.
 
 ### 3. Create an initial admin account
 

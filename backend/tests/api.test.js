@@ -520,16 +520,31 @@ describe("CampusConnect Backend API", () => {
     });
 
     it("allows valid student registration with student_id and persists it", async () => {
+      const { getSentEmailsForTest, clearSentEmailsForTest } = require("../services/emailService");
+      clearSentEmailsForTest();
+
       const res1 = await api("/api/registrations", {
         method: "POST",
         body: {
           event_id: upcomingEventId,
           student_name: "Alice Student",
           email: "Alice@College.edu",
-          student_id: "1BM23CS001"
+          student_id: "1BM23CS001",
+          department: "CSE",
+          year_of_study: 2
         }
       });
       assert.equal(res1.status, 201);
+      assert.equal(res1.data.email.status, "mocked");
+      assert.equal(res1.data.email.recipient, "alice@college.edu");
+
+      const sentEmails = getSentEmailsForTest();
+      assert.equal(sentEmails.length, 1);
+      assert.equal(sentEmails[0].to, "alice@college.edu");
+      assert.ok(sentEmails[0].subject.includes("Open Registration Event"));
+      assert.ok(sentEmails[0].html.includes("1BM23CS001"));
+      assert.ok(sentEmails[0].html.includes("CSE"));
+      assert.ok(sentEmails[0].text.includes("Thanks for registering"));
 
       const listRes = await api(`/api/registrations?event_id=${upcomingEventId}`, {
         token: adminToken

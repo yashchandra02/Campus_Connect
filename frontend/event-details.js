@@ -461,11 +461,24 @@ async function renderEventDetailsPage() {
 
 /* ---------- EVENT REGISTRATION ---------- */
 
-function showRegistrationSuccessCard(form, noteEl, successCard, selectedEvent, student) {
+function showRegistrationSuccessCard(form, noteEl, successCard, selectedEvent, student, result = null) {
     if (!successCard) return;
 
     const eventDateText = formatEventDate(selectedEvent.date);
     const eventLocation = selectedEvent.location || "BMSCE Campus";
+    const emailInfo = result && result.email ? result.email : null;
+
+    let emailNoticeHtml = `A confirmation email notice was prepared for <strong>${escapeHTML(student.email)}</strong>.`;
+    if (emailInfo && emailInfo.status === "sent") {
+        emailNoticeHtml = `Confirmation email sent to <strong>${escapeHTML(emailInfo.recipient || student.email)}</strong>.`;
+    } else if (emailInfo && emailInfo.status === "preview" && emailInfo.previewUrl) {
+        const safePreview = getSafeEventLink(emailInfo.previewUrl);
+        emailNoticeHtml = safePreview
+            ? `Confirmation email prepared for <strong>${escapeHTML(emailInfo.recipient || student.email)}</strong>. <a href="${escapeHTML(safePreview)}" target="_blank" rel="noopener noreferrer" style="color:#f4a261;text-decoration:underline;">View Email Preview ↗</a>`
+            : `Confirmation email prepared for <strong>${escapeHTML(emailInfo.recipient || student.email)}</strong>.`;
+    } else if (emailInfo && emailInfo.status === "failed") {
+        emailNoticeHtml = `Your registration is saved! (Email confirmation could not be delivered right now.)`;
+    }
 
     form.hidden = true;
     if (noteEl) noteEl.hidden = true;
@@ -493,6 +506,9 @@ function showRegistrationSuccessCard(form, noteEl, successCard, selectedEvent, s
             You're all set for <strong>${escapeHTML(selectedEvent.title)}</strong> on
             ${escapeHTML(eventDateText)} at ${escapeHTML(eventLocation)}.
             Best of luck — bring your curiosity and have a great time!
+        </p>
+        <p class="registration-success-copy" style="margin-top:-6px;font-size:0.9rem;color:#70d69b;">
+            ${emailNoticeHtml}
         </p>
 
         <div class="registration-success-meta">
@@ -609,7 +625,7 @@ function setupRegistrationForm(selectedEvent) {
                 studentName,
                 email: email.toLowerCase(),
                 studentId
-            });
+            }, result);
 
         } catch (error) {
             console.error("Registration error:", error);

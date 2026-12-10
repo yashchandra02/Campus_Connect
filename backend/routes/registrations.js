@@ -9,6 +9,7 @@ const {
   getTodayDateString,
   isValidStudentId
 } = require("../utils/validation");
+const { sendRegistrationConfirmationEmail } = require("../services/emailService");
 
 router.post("/", async (req, res, next) => {
   try {
@@ -73,7 +74,7 @@ router.post("/", async (req, res, next) => {
     }
 
     const event = await get(
-      "SELECT id, date, status, capacity FROM events WHERE id = ?",
+      "SELECT id, title, club, date, time, location, rules, status, capacity FROM events WHERE id = ?",
       [eventId]
     );
 
@@ -169,9 +170,20 @@ router.post("/", async (req, res, next) => {
       });
     }
 
+    const emailResult = await sendRegistrationConfirmationEmail({
+      to: normalizedEmail,
+      studentName: student_name.trim(),
+      studentId: normalizedStudentId,
+      department: cleanDepartment,
+      yearOfStudy: parsedYear,
+      registrationId: outcome.id,
+      event
+    });
+
     res.status(201).json({
       id: outcome.id,
-      message: "Registration successful"
+      message: "Registration successful",
+      email: emailResult
     });
   } catch (e) {
     if (isDuplicateKeyError(e)) {
